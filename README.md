@@ -21,3 +21,5 @@
 草稿与图片存放在当前浏览器、配置文件及站点来源的 IndexedDB 中。本地预览与线上站点拥有各自的数据库。可用 JSON 备份手动迁移。图片以适合文档的压缩副本保存，若需保留原图，另用企业认可的文件位置存放。交付时确认 Word、PDF、JSON 的共享范围。只把应用源码、测试和明确标记的模拟样例纳入仓库。
 
 光学计算用于前期估算。景深通过工作距离和样件高度扫描记录，镜头型号由实测及厂商资料确认。初估参考 [Edmund Optics 成像参数计算器](https://www.edmundoptics.com/knowledge-center/tech-tools/imaging-system-parameter-calculator/)。
+
+参阅[功能测试报告](tests/functional-test-report.md)了解验证结果和待补验项目。
