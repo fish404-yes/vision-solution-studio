@@ -16,11 +16,13 @@ const Documents = (() => {
       ["像素当量 X / Y",format(v.perX,5)+" / "+format(v.perY,5)+" mm/px"],
       ["最低采样分辨率 X / Y",format(v.pxNeedX,0)+" × "+format(v.pxNeedY,0)+" px"],
       ["允许像素当量",format(v.sampling,5)+" mm/px"],
-      ["近轴焦距估算",format(v.focal)+" mm"]
+      ["近轴焦距估算",format(v.focal)+" mm"],
+      ["实测有效景深",format(v.depth)+" mm"],
+      ["工作距离包络",v.depthCoverage===null?"待输入实测与要求":v.depthCoverage?"覆盖要求":"未覆盖要求"]
     ];
   }
-  const opticsLabels={fovX:"水平视野 mm",fovY:"垂直视野 mm",pxX:"水平像素 px",pxY:"垂直像素 px",sensorX:"传感器有效宽度 mm",wd:"工作距离 mm",feature:"最小特征 mm",samples:"每特征要求采样 px"};
-  const opticsNotes="像素当量 = 视野 ÷ 像素数。最低采样分辨率按每个最小特征的采样要求向上取整。垂直视野留空时按方形像元及同一取像范围估算。焦距初估 = 工作距离 × 传感器宽度 ÷ 水平视野。以镜头选型资料和打光验证确认实际视野、景深和分辨能力。";
+  const opticsLabels={fovX:"水平视野 mm",fovY:"垂直视野 mm",pxX:"水平像素 px",pxY:"垂直像素 px",sensorX:"传感器有效宽度 mm",wd:"标称工作距离 mm",focalKnown:"已知焦距 mm",feature:"最小特征 mm",samples:"每特征要求采样 px",nearWD:"实测最近清晰距离 mm",farWD:"实测最远清晰距离 mm",minWD:"要求最小工作距离 mm",maxWD:"要求最大工作距离 mm"};
+  const opticsNotes="像素当量 = 视野 ÷ 像素数。最低采样分辨率按每个最小特征的采样要求向上取整。水平视野留空时，用标称工作距离 × 传感器宽度 ÷ 已知焦距估算。垂直视野留空时按方形像元及同一取像范围估算。焦距初估 = 工作距离 × 传感器宽度 ÷ 水平视野。实测景深以最近和最远清晰位置计算，清晰判据和光圈记录在验证栏。";
   function rowsFor(p,key) {
     const definition=Studio.tableDefs[key];
     return table(definition.map(([,label])=>label),p[key].map(row=>definition.map(([name])=>row[name]?.trim()||
@@ -88,14 +90,23 @@ const Documents = (() => {
     root.id="print-root";
     root.innerHTML=reportHTML(p,minutes);
     document.body.append(root);
+    const originalTitle=document.title;
+    const cleanup=()=>{
+      document.body.classList.remove("printing");
+      document.title=originalTitle;
+      root.remove();
+      window.removeEventListener("afterprint",cleanup);
+    };
     try {
       await Promise.all(Array.from(root.querySelectorAll("img"),img=>img.decode()));
       document.body.classList.add("printing");
       if (document.fullscreenElement) await document.exitFullscreen();
+      document.title=filename(p.title)+(minutes?"-会议纪要":"-技术方案");
+      window.addEventListener("afterprint",cleanup,{once:true});
       window.print();
-    } finally {
-      document.body.classList.remove("printing");
-      root.remove();
+    } catch(error) {
+      cleanup();
+      throw error;
     }
   }
   function download(data,name,type) {

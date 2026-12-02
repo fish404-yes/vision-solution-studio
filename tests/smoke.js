@@ -44,6 +44,7 @@
     const root=el("print-root");
     printHTML=root.innerHTML;
     printImageCount=Array.from(root.querySelectorAll("img")).filter(i=>i.complete&&i.naturalWidth).length;
+    w.dispatchEvent(new w.Event("afterprint"));
   };
   const send=async(name,bytes)=>{
     const response=await fetch("results/"+name,{method:"POST",body:bytes});

@@ -122,6 +122,7 @@ dialog .version-row{display:flex;justify-content:space-between;align-items:cente
 @page cover{@top-left{content:none}@bottom-left{content:none}@bottom-right{content:none}}
 @media screen{#print-root{display:none}}
 @media print{
+  html{background:white}
   body.printing>*:not(#print-root){display:none!important}
   body.printing{background:white;font-size:10.5pt}
   #print-root{display:block}
@@ -133,6 +134,7 @@ dialog .version-row{display:flex;justify-content:space-between;align-items:cente
   .report-toc li{padding:4pt 0;border-bottom:1px solid #e0e6eb}
   .report section{margin:0 0 18pt}
   .report h2,.report h3{break-after:avoid}
+  .report section>p:has(+ .table-wrap){break-after:avoid}
   .report figure{break-inside:avoid}
   .report th,.report td{font-size:9pt;padding:5pt}
   .report th{background:#e7eef4;-webkit-print-color-adjust:exact;print-color-adjust:exact}

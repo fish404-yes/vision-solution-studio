@@ -18,6 +18,7 @@ const Studio = (() => {
   const lights = ["环形光", "同轴光", "低角度暗场", "条形光", "背光", "面光源"];
   const riskTypes = ["光学成像", "算法识别", "精度", "机械结构", "通讯", "节拍", "产品批次差异"];
   const calibration = ["九点标定", "十二点标定", "手眼标定", "旋转中心标定", "双相机坐标转换"];
+  const opticsInputs = ["fovX","fovY","pxX","pxY","sensorX","wd","focalKnown","feature","samples","nearWD","farWD","minWD","maxWD","dof","mount"];
   const tableDefs = {
     hardware: [["name","设备名称"],["brand","品牌"],["model","型号"],["qty","数量"],["spec","关键参数"],["why","选型理由"],["alternate","备选方案"]],
     lightRows: [["kind","光源",lights],["setup","布置与参数"],["result","观察结果"],["decision","结论"]],
@@ -38,7 +39,7 @@ const Studio = (() => {
     id:uid(), title, customer, type, status:"草稿", demo:false, updated:now(), created:now(), revision:0,
     architectureType:architectureTypes[0], notes:sections.map(()=>""), requirements:requirements.map(()=>({value:"",certainty:certainty[0]})),
     graphs:Object.fromEntries(Object.keys(topology).map(key=>[key,emptyGraph()])),
-    optics:{fovX:"",fovY:"",pxX:"",pxY:"",sensorX:"",wd:"",feature:"",samples:"",dof:"",mount:""},
+    optics:Object.fromEntries(opticsInputs.map(key=>[key,""])),
     images:[], records:[], versions:[], ...Object.fromEntries(Object.keys(tableDefs).map(key=>[key,[]]))
   });
   const templateNames = ["双相机对位贴合", "视觉引导抓取", "外观缺陷检测", "尺寸测量", "读码与字符识别"];
@@ -131,12 +132,22 @@ const Studio = (() => {
   function calculate(o) {
     const positive = key => Number(o[key]) > 0 && Number.isFinite(Number(o[key])) ? Number(o[key]) : null;
     const ratio = (a,b) => positive(a) && positive(b) ? positive(a)/positive(b) : null;
-    const fovX = positive("fovX"), pxX = positive("pxX"), pxY = positive("pxY");
+    const sensor = positive("sensorX"), wd = positive("wd"), known = positive("focalKnown");
+    const fovX = positive("fovX") || (sensor&&wd&&known ? sensor*wd/known : null);
+    const pxX = positive("pxX"), pxY = positive("pxY");
     const fovY = positive("fovY") || (fovX && pxX && pxY ? fovX * pxY / pxX : null);
-    const perX = ratio("fovX","pxX"), perY = fovY && pxY ? fovY / pxY : null;
+    const perX = fovX && pxX ? fovX / pxX : null, perY = fovY && pxY ? fovY / pxY : null;
     const sampling = ratio("feature","samples");
-    const m = ratio("sensorX","fovX"), wd = positive("wd");
-    return {fovX,fovY,perX,perY,sampling,m,pxNeedX:fovX&&sampling?Math.ceil(fovX/sampling):null,pxNeedY:fovY&&sampling?Math.ceil(fovY/sampling):null,focal:m&&wd?m*wd:null};
+    const requiredPixels = fov => {
+      if (!fov || !sampling) return null;
+      const pixels = fov * positive("samples") / positive("feature");
+      return Number.isSafeInteger(Math.ceil(pixels)) ? Math.ceil(pixels - Number.EPSILON * Math.max(1,pixels)) : null;
+    };
+    const near=positive("nearWD"), far=positive("farWD"), min=positive("minWD"), max=positive("maxWD");
+    const depth = near && far && far>=near ? far-near : null;
+    const depthCoverage = depth===null||!min||!max||max<min ? null : min>=near&&max<=far;
+    const m = sensor&&fovX ? sensor/fovX : null;
+    return {fovX,fovY,perX,perY,sampling,depth,depthCoverage,pxNeedX:requiredPixels(fovX),pxNeedY:requiredPixels(fovY),focal:m&&wd?m*wd:null};
   }
   function checkpoint(p, label) {
     const snapshot = clone({...p, versions:[]});
@@ -182,7 +193,7 @@ const Studio = (() => {
       && Number.isInteger(p.revision) && Array.isArray(p.notes) && p.notes.length===sections.length && p.notes.every(string)
       && Array.isArray(p.requirements) && p.requirements.length===requirements.length && p.requirements.every(r=>r&&string(r.value)&&certainty.includes(r.certainty))
       && Object.keys(topology).every(k=>graph(p.graphs?.[k]))
-      && Object.keys(base("","", "").optics).every(k=>string(p.optics?.[k]))
+      && p.optics && opticsInputs.every(k=>p.optics[k]===undefined||string(p.optics[k]))
       && Object.keys(tableDefs).every(k=>Array.isArray(p[k])&&p[k].every(row=>row&&tableDefs[k].every(([field])=>row[field]===undefined||string(row[field]))))
       && Array.isArray(p.images) && p.images.every(i=>i&&string(i.name)&&string(i.caption)&&string(i.data)&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i.data))
       && Array.isArray(p.records) && p.records.every(r=>r&&string(r.id)&&string(r.date)&&Number.isInteger(r.section)&&r.section>=0&&r.section<sections.length&&Array.isArray(r.values)&&r.values.length===meetingFields.length&&r.values.every(string)&&typeof r.applied==="boolean");

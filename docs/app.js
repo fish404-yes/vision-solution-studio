@@ -168,12 +168,16 @@
   }
   async function history() {
     await flush();
-    const rows=project.versions.slice().reverse().map(v=>'<div class="version-row"><span><strong>V'+v.number+'</strong>　'+h(v.label)+'<br><small class="muted">'+displayDate(v.date)+'</small></span><button data-version="'+h(v.id)+'">查看版本</button></div>').join("");
+    const rows=project.versions.slice().reverse().map(v=>'<div class="version-row"><span><strong>V'+v.number+'</strong>　'+h(v.label)+'<br><small class="muted">'+displayDate(v.date)+'</small></span><span><button data-version="'+h(v.id)+'">查看版本</button> <button data-copy-version="'+h(v.id)+'">复制版本</button></span></div>').join("");
     modal("版本历史",rows||'<p class="muted">尚无保存的版本。</p>');
     dialog.querySelectorAll("[data-version]").forEach(b=>on(b,"click",()=>{
       const v=project.versions.find(item=>item.id===b.dataset.version);
       snapshot={...S.clone(v.snapshot),exportVersion:v.number,updated:v.date};
       dialog.close();editor();
+    }));
+    dialog.querySelectorAll("[data-copy-version]").forEach(b=>on(b,"click",()=>{
+      const v=project.versions.find(item=>item.id===b.dataset.copyVersion);
+      copyProject(v.snapshot);
     }));
   }
   async function exportWord(p,minutes=false) {
