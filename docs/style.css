@@ -92,6 +92,27 @@ dialog{border:1px solid #9eb5c5;border-radius:8px;padding:23px;width:min(94vw,61
 dialog::backdrop{background:#10273b88}
 dialog .row-actions{margin-top:16px;justify-content:flex-end}
 dialog .version-row{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:10px 0}
+.wide-dialog{width:min(94vw,920px)}
+.delivery-tools{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:12px 0}
+.delivery-tools .row-actions{margin-top:0;justify-content:flex-start}
+.delivery-paper{max-height:60vh;overflow:auto;padding:clamp(14px,3vw,38px);border:1px solid var(--line);background:white}
+.delivery-paper .report-cover{min-height:350px;border-top:6px solid var(--navy);border-bottom:1px solid var(--line);padding:44px 0 28px;margin-bottom:24px}
+.delivery-paper .report section{margin-bottom:24px}
+.delivery-paper .report-toc{margin-bottom:32px}
+.delivery-paper .report table{table-layout:auto}
+.pending-status{background:#fff2d6;color:#67490b}
+.station-editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.station-editor fieldset{margin:0;min-width:0;border:1px solid var(--line)}
+.decision-fields{padding:12px 10px;background:#f2f7f9;border-left:3px solid #4f798b}
+.check-list{display:grid;gap:5px;margin-top:6px}
+.check{display:flex;align-items:baseline;gap:7px}
+.check input{width:auto;margin:0;flex:none;accent-color:var(--teal)}
+.decision-review{min-width:0;border:1px solid var(--line);padding:12px}
+.decision-review .check,.decision-review .table-wrap{margin-bottom:9px}
+.decision-review td{min-width:135px}
+.error-text{color:#9a3124}
+.overview-links{margin-bottom:12px}
+#fullscreen-status{font-size:13px;color:#d8e7ed}
 #notice:empty{display:none}
 #notice{position:fixed;z-index:10;bottom:16px;right:16px;max-width:min(90vw,560px);background:var(--navy);color:white;padding:12px 17px;box-shadow:0 3px 12px #10273b40;border-radius:5px}
 #meeting{position:fixed;inset:0;z-index:4;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#edf3f7;color:var(--navy)}

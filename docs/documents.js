@@ -23,10 +23,39 @@ const Documents = (() => {
   }
   const opticsLabels={fovX:"水平视野 mm",fovY:"垂直视野 mm",pxX:"水平像素 px",pxY:"垂直像素 px",sensorX:"传感器有效宽度 mm",wd:"标称工作距离 mm",focalKnown:"已知焦距 mm",feature:"最小特征 mm",samples:"每特征要求采样 px",nearWD:"实测最近清晰距离 mm",farWD:"实测最远清晰距离 mm",minWD:"要求最小工作距离 mm",maxWD:"要求最大工作距离 mm"};
   const opticsNotes="像素当量 = 视野 ÷ 像素数。最低采样分辨率按每个最小特征的采样要求向上取整。水平视野留空时，用标称工作距离 × 传感器宽度 ÷ 已知焦距估算。垂直视野留空时按方形像元及同一取像范围估算。焦距初估 = 工作距离 × 传感器宽度 ÷ 水平视野。实测景深以最近和最远清晰位置计算，清晰判据和光圈记录在验证栏。";
+  const deliveryName=(p,minutes=false)=>filename(p.title+(p.exportVersion?"-V"+p.exportVersion:"-编辑稿"))+(minutes?"-会议纪要":"-技术方案");
+  const stationsFor=p=>p.type===Studio.templateNames[0]?(p.stations??(p.demo?Studio.defaultStations():null)):null;
+  const stationPicture=stations=>picture("双相机三工位总览",Drawing.stationFlow(Studio.stationNames,stations),true);
+  function reviewItems(p) {
+    return {
+      requirements:p.requirements.map((r,i)=>({name:Studio.requirements[i],...r})).filter(r=>r.certainty!=="已确认"||!r.value.trim()),
+      hardware:p.hardware.filter(row=>!row.model?.trim()||["待选型","待确认"].includes(row.model.trim())).map(row=>row.name?.trim()||"未命名设备"),
+      verification:p.acceptance.filter(row=>row.verification!=="已验证").map(row=>({name:row.item?.trim()||"未命名验收项",status:row.verification||Studio.verificationStates[0]}))
+    };
+  }
+  function overview(p) {
+    const stations=stationsFor(p), items=reviewItems(p);
+    const drawing=stations?[stationPicture(stations)]:graphParts(p,"architecture").slice(0,1);
+    const keyMetrics=[4,5,6,7].map(i=>[Studio.requirements[i],p.requirements[i].value||"待客户确认",p.requirements[i].certainty]);
+    const pending=items.requirements.filter(r=>r.value.trim()||r.certainty!=="未提供");
+    const visible=pending.slice(0,4);
+    const remaining=items.requirements.length-visible.length;
+    const open=visible.map(r=>[r.name,r.value||"待客户确认"]);
+    if (remaining) open.push(["其余需求",remaining+" 项待核对，详见客户技术指标"]);
+    if (items.hardware.length) open.push(["设备待选型",items.hardware.join("、")]);
+    if (items.verification.length) open.push(["验收验证",items.verification.map(r=>r.name+"（"+r.status+"）").join("、")]);
+    return [
+      ...drawing,head("关键指标"),table(["技术指标","当前要求","确认状态"],keyMetrics),
+      head("待确认事项"),open.length?table(["事项","当前记录"],open):copy("暂无已登记的待确认事项。")
+    ];
+  }
   function rowsFor(p,key) {
     const definition=Studio.tableDefs[key];
-    return table(definition.map(([,label])=>label),p[key].map(row=>definition.map(([name])=>row[name]?.trim()||
-      (key==="hardware"&&["brand","model"].includes(name)?"待选型":"待补充"))));
+    return table(definition.map(([,label])=>label),p[key].map(row=>definition.map(([name])=>{
+      if(key==="acceptance"&&name==="criterion") return Studio.acceptanceCriterion(p,row).trim()||"待补充";
+      if(key==="acceptance"&&name==="verification") return row.verification||Studio.verificationStates[0];
+      return row[name]?.trim()||(key==="hardware"&&["brand","model"].includes(name)?"待选型":"待补充");
+    })));
   }
   function graphParts(p,key) {
     const g=p.graphs[key];
@@ -45,7 +74,12 @@ const Documents = (() => {
     switch (i) {
       case 0: contents.push(table(["项目","内容"],[["客户",p.customer||"待确认"],["方案类型",p.type],["当前状态",p.status]])); break;
       case 1: contents.push(table(["技术指标","要求及数值","确认状态"],Studio.requirements.map((label,n)=>[label,p.requirements[n].value||"待补充",p.requirements[n].certainty]))); break;
-      case 2: contents.push(copy("系统类型："+p.architectureType),...graphParts(p,"architecture")); break;
+      case 2: {
+        const stations=stationsFor(p);
+        contents.push(copy("系统类型："+p.architectureType),...graphParts(p,"architecture"));
+        if (stations) contents.push(stationPicture(stations),table(["工位","相机","取像方式","用途"],stations.map((s,j)=>[Studio.stationNames[j],s.camera,s.capture,s.purpose])));
+        break;
+      }
       case 3: contents.push(rowsFor(p,"hardware")); break;
       case 4:
         contents.push(head("光学计算"),table(["输入参数","值"],Object.entries(opticsLabels).map(([key,label])=>[label,p.optics[key]||"待输入"])),table(["计算结果","读数"],metrics(p.optics)),copy(opticsNotes),head("安装与景深验证"),copy(p.optics.mount),copy(p.optics.dof),head("光源对比"),rowsFor(p,"lightRows"),...p.images.map(i=>picture(i.caption||i.name,i.data)));
@@ -62,6 +96,10 @@ const Documents = (() => {
     }
     // Keep extended validation detail available in the document and in each projected chapter.
     if (projector && !p.notes[i]) contents.shift();
+    let figure=0;
+    for (const block of contents) {
+      if (block.type==="image") block.caption="图 "+(i+1)+"-"+(++figure)+"　"+block.caption;
+    }
     return contents;
   }
   function htmlBlocks(contents) {
@@ -76,6 +114,20 @@ const Documents = (() => {
     const result=[copy("方案："+p.title+"\n客户："+(p.customer||"待确认")+"\n版本："+version(p)+(p.demo?"\n模拟项目，仅供演示":""))];
     for (const r of p.records) {
       result.push(head(Studio.sections[r.section]+" · "+r.date.slice(0,10)),table(["会议记录","内容"],Studio.meetingFields.map((key,i)=>[key,r.values[i]||"—"])));
+      if (r.change) {
+        const audit=r.appliedChange;
+        const items=[
+          ["关联需求",Studio.requirements[r.change.requirement]||"待选择"],
+          ["变更后",r.change.value.trim()||"待填写"],
+          ["确认及应用状态",r.change.certainty+" / "+(r.applied?"已应用":"未应用")]
+        ];
+        if (audit) items.push(
+          ["变更前",audit.before||"未填写"],
+          ["影响章节",audit.sections.map(i=>Studio.sections[i]).join("、")],
+          ...audit.acceptance.map(row=>["验收项 · "+row.item,[(row.before||"未填写")+" → "+r.change.value.trim(),row.method].filter(Boolean).join("\n")])
+        );
+        result.push(table(["参数变更","记录"],items));
+      }
     }
     if (!p.records.length) result.push(copy("尚无会议记录。"));
     return result;
@@ -101,7 +153,7 @@ const Documents = (() => {
       await Promise.all(Array.from(root.querySelectorAll("img"),img=>img.decode()));
       document.body.classList.add("printing");
       if (document.fullscreenElement) await document.exitFullscreen();
-      document.title=filename(p.title)+(minutes?"-会议纪要":"-技术方案");
+      document.title=deliveryName(p,minutes);
       window.addEventListener("afterprint",cleanup,{once:true});
       window.print();
     } catch(error) {
@@ -224,5 +276,5 @@ const Documents = (() => {
     const types=wrapper("Types",'xmlns="http://schemas.openxmlformats.org/package/2006/content-types"','<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'+["document","styles","settings","header1","footer1"].map((n,i)=>'<Override PartName="/word/'+n+'.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.'+["document.main","styles","settings","header","footer"][i]+'+xml"/>').join(""));
     return zip([["[Content_Types].xml",types],["_rels/.rels",relationships([["rId1","officeDocument","word/document.xml"]])],["word/_rels/document.xml.rels",relationships(rels)],["word/styles.xml",styles],["word/settings.xml",wrapper("w:settings",'xmlns:w="'+wNS+'"','<w:updateFields w:val="true"/>')],["word/header1.xml",wrapper("w:hdr",docNS,para("VISION SOLUTION STUDIO","Header"))],["word/footer1.xml",wrapper("w:ftr",docNS,para(run(version(p))+'<w:r><w:tab/></w:r>'+run("第 ")+field("PAGE","1")+run(" 页"),"Footer","",true))],["word/document.xml",wrapper("w:document",docNS,"<w:body>"+body+section+"</w:body>")],...media]);
   }
-  return {metrics,opticsLabels,opticsNotes,blocks,htmlBlocks,reportHTML,print,word,download,filename,version};
+  return {metrics,opticsLabels,opticsNotes,blocks,htmlBlocks,reportHTML,print,word,download,version,deliveryName,reviewItems,overview,stationsFor};
 })();

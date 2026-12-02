@@ -7,6 +7,7 @@ const Studio = (() => {
   const sections = ["项目背景及需求", "客户技术指标", "整体视觉系统架构", "硬件选型方案", "光学成像设计", "算法处理流程", "标定及坐标转换", "PLC 与机械手通讯", "异常处理机制", "技术风险分析", "测试验收方案", "项目实施计划"];
   const tabs = ["概况", "需求分析", "系统架构", "硬件配置", "光学设计", "算法流程", "标定坐标", "PLC 通讯", "异常处理", "技术风险", "测试验收", "实施计划"];
   const meetingFields = ["客户问题", "技术争议点", "客户确认的参数", "待确认事项", "讨论结论", "后续行动", "责任人"];
+  const verificationStates = ["现场待验证", "已验证", "验证未通过"];
   const topology = {
     architecture: ["相机", "镜头", "光源", "产品", "机械手", "PLC", "传送机构", "检测工位", "视觉控制器"],
     algorithm: ["图像采集", "ROI", "图像预处理", "边缘提取", "模板匹配", "圆拟合", "双Mark定位", "角度计算", "坐标转换", "缺陷检测", "OCR", "OK/NG判断", "数据输出"],
@@ -26,7 +27,7 @@ const Studio = (() => {
     sequence: [["from","发送方"],["to","接收方"],["signal","信号／数据"],["condition","触发条件／握手"],["timeout","超时／异常"]],
     exceptions: [["fault","异常类型"],["detect","检测条件"],["action","处理与互锁"],["reset","复位和重试条件"]],
     risks: [["kind","风险类别",riskTypes],["level","等级",["待评估","高","中","低"]],["impact","风险及影响"],["mitigation","应对措施"],["test","验证方法"]],
-    acceptance: [["item","测试项目"],["method","方法及样本"],["criterion","通过标准"],["evidence","责任人／记录"]],
+    acceptance: [["item","测试项目"],["method","方法及样本"],["criterion","通过标准"],["evidence","责任人／记录"],["verification","验证状态",verificationStates]],
     plan: [["stage","阶段"],["work","实施内容"],["owner","责任方"],["gate","里程碑／交付"]]
   };
   const uid = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4)), n=>n.toString(16)).join("-");
@@ -43,6 +44,12 @@ const Studio = (() => {
     images:[], records:[], versions:[], ...Object.fromEntries(Object.keys(tableDefs).map(key=>[key,[]]))
   });
   const templateNames = ["双相机对位贴合", "视觉引导抓取", "外观缺陷检测", "尺寸测量", "读码与字符识别"];
+  const stationNames = ["抓取位", "下相机检测位", "贴合位"];
+  const defaultStations = () => [
+    {camera:"随末端的上相机", capture:"1 帧 · 2 个 Mark", purpose:"确定抓取位工件姿态"},
+    {camera:"固定下相机", capture:"1 帧 · 2 个 Mark", purpose:"校正夹具持件偏差"},
+    {camera:"随末端的上相机", capture:"2 帧 · 每帧 1 个 Mark", purpose:"统一坐标后计算托盘姿态"}
+  ];
   const templateInfo = [
     [1,"围绕抓取位、下相机检测位和贴合位设计双 Mark 定位与贴合补偿。","工件及托盘的平面位姿 X、Y、R",["双Mark定位","角度计算","坐标转换"]],
     [3,"根据抓取面和工件姿态规划拍照、坐标映射和抓取验证。","工件位置、角度及抓取可行性",["模板匹配","角度计算","坐标转换"]],
@@ -55,6 +62,7 @@ const Studio = (() => {
     const config = templateInfo[templateNames.indexOf(type)];
     if (!config) return p;
     p.architectureType = architectureTypes[config[0]];
+    if (type===templateNames[0]) p.stations=defaultStations();
     p.notes[0] = config[1];
     p.requirements[4] = {value:config[2],certainty:"待客户确认"};
     const names = ["图像采集","ROI",...config[3],"OK/NG判断","数据输出"];
@@ -86,7 +94,7 @@ const Studio = (() => {
       "下表为模拟验收口径，实测由独立测量系统确认。保留工件编号、批次、原始照片、测量结果和程序版本。",
       "先离线验证，再到装配现场进行握手联调、闭环试贴和最终验收。"
     ];
-    ["模拟装配线双相机贴合","带双 Mark 金属片","拉丝金属","80 × 45 mm","定位工件和托盘的 X、Y、R","贴合偏差每轴 ≤ ±0.10 mm（模拟目标）","同工况 X/Y 极差 ≤ 0.06 mm（模拟目标）","单件 ≤ 3.0 s（模拟目标）","工件由机械手移动，拍照时稳定停位","由现场量测确认","上相机固定于末端夹具，下相机固定于机架","PLC/机械手品牌、PLC 地址及坐标协议待确认","模拟既有装配单元，型号待确认"].forEach((value,i)=>p.requirements[i]={value,certainty:i===9||i===11||i===12?"待客户确认":"初步估计"});
+    ["模拟装配线双相机贴合","带双 Mark 金属片","拉丝金属","80 × 45 mm","定位工件和托盘的 X、Y、R","贴合偏差每轴 ≤ ±0.10 mm（模拟目标）","X、Y 各自的重复定位极差 ≤ 0.08 mm（模拟初稿）","单件 ≤ 3.0 s（模拟目标）","工件由机械手移动，拍照时稳定停位","由现场量测确认","上相机固定于末端夹具，下相机固定于机架","PLC/机械手品牌、PLC 地址及坐标协议待确认","模拟既有装配单元，型号待确认"].forEach((value,i)=>p.requirements[i]={value,certainty:i===9||i===11||i===12?"待客户确认":"初步估计"});
     function graph(key, entries, links) {
       const nodes = entries.map((entry,i)=>node(entry[0],entry[1],32+(i%4)*208,40+Math.floor(i/4)*128,...entry.slice(2)));
       p.graphs[key] = {nodes,edges:links.map(([a,b,label])=>edge(nodes[a],nodes[b],label))};
@@ -122,11 +130,11 @@ const Studio = (() => {
     p.risks.push({kind:"精度",level:"高",impact:"贴合两次拍照没有逐帧绑定 TCP 位姿，导致托盘角度偏移",mitigation:"每帧绑定当前位姿，先统一坐标再求角度",test:"变更机器人拍照位置，核验同一托盘基准不漂移"},{kind:"产品批次差异",level:"中",impact:"拉丝方向和反光导致误检",mitigation:"覆盖真实批次，记录曝光与光源角度",test:"按批次验证每组识别结果"});
     p.acceptance = [
       {item:"贴合准确度",method:"覆盖 3 个模拟批次，每批 30 件，独立测量贴合偏差",criterion:"每件 X、Y 各 ≤ ±0.10 mm；R 阈值待客户确认",evidence:"视觉／量测记录"},
-      {item:"重复定位",method:"同一件、同一条件重复 30 次",criterion:"X、Y 各自极差 ≤ 0.06 mm",evidence:"视觉／原始坐标"},
+      {item:"重复定位",method:"同一件、同一条件重复 30 次",criterion:"",requirement:6,evidence:"视觉／原始坐标"},
       {item:"节拍及异常",method:"记录连续 100 个正常循环；插入缺 Mark、断连和超时样本",criterion:"正常循环 ≤ 3.0 s；异常样本均不得发出贴合执行",evidence:"PLC／时间戳和报警日志"}
     ];
     p.plan = [{stage:"样件及打光",work:"验证双 Mark 可见性和工位视野",owner:"视觉、客户",gate:"样件与成像记录"}, {stage:"标定与联调",work:"验证拍照位姿关联和 PLC 握手",owner:"视觉、PLC、机器人",gate:"坐标验证与协议记录"}, {stage:"试运行及验收",work:"按验收表开展测试",owner:"设备、客户",gate:"验收记录及交接"}];
-    return p;
+    return withAcceptanceIds(p);
   }
 
   function calculate(o) {
@@ -158,23 +166,92 @@ const Studio = (() => {
     const next = {...clone(p),id:uid(),title,created:now(),updated:now(),revision:0,status:"草稿",records:[],versions:[]};
     if (!only) return next;
     const fresh = base(title,p.customer,p.type);
-    copyModule(fresh,p,only);
+    copyModule(fresh,p,only,true);
     fresh.demo = p.demo;
     return fresh;
   }
-  function copyModule(target, source, i) {
+  function copyModule(target, source, i, detached = false) {
     const fields = [[],["requirements"],["architectureType"],["hardware"],["optics","lightRows","images"],[],["calibrationRows"],["sequence"],["exceptions"],["risks"],["acceptance"],["plan"]];
     const graphs = {2:"architecture",5:"algorithm",6:"coordinates",7:"communication"};
     target.notes[i] = source.notes[i];
     for (const key of fields[i]) target[key] = clone(source[key]);
     if (graphs[i]) target.graphs[graphs[i]] = clone(source.graphs[graphs[i]]);
+    if (i===2) target.stations=clone(source.stations);
+    if (i===1) {
+      for (const row of target.acceptance) if (isRequirement(row.requirement)) row.verification=verificationStates[0];
+    }
+    if (i===10) {
+      target.acceptance.forEach((row,j)=>{
+        row.id=uid();
+        if (isRequirement(row.requirement) && (detached || source.requirements[row.requirement].value!==target.requirements[row.requirement].value)) {
+          row.criterion=acceptanceCriterion(source,source.acceptance[j]);
+          delete row.requirement;
+        }
+        row.verification=verificationStates[0];
+      });
+    }
   }
-  function meetingVersion(p) {
-    const records = p.records.filter(record=>!record.applied && (record.values[2]?.trim() || record.values[4]?.trim()));
-    if (!records.length) return false;
+  const isRequirement = i => Number.isInteger(i) && i>=0 && i<requirements.length;
+  const sectionIndex = i => Number.isInteger(i) && i>=0 && i<sections.length;
+  function withAcceptanceIds(p) {
+    for (const row of p.acceptance) if (!row.id) row.id=uid();
+    return p;
+  }
+  const acceptanceCriterion = (p,row) => isRequirement(row.requirement) ? p.requirements[row.requirement].value : (row.criterion||"");
+  function setRequirement(p,index,value,state=p.requirements[index].certainty) {
+    if (p.requirements[index].value!==value) {
+      for (const row of p.acceptance) if (row.requirement===index) row.verification=verificationStates[0];
+    }
+    p.requirements[index]={value,certainty:state};
+  }
+  function decisionReview(p,record) {
+    const change=record.change;
+    if (!change) return {record,sections:[record.section]};
+    if (!isRequirement(change.requirement)) return {record,error:"请选择关联需求。"};
+    const index=change.requirement;
+    const requirement=p.requirements[index];
+    const matches=p.acceptance.filter(row=>row.requirement===index || change.acceptanceIds.includes(row.id));
+    const info={record,requirement,matches,sections:[...new Set([1,record.section,...change.sections,...(matches.length?[10]:[])])].sort((a,b)=>a-b)};
+    if (!change.value.trim()) return {...info,error:"请填写变更后的需求值。"};
+    if (!record.values[6].trim()) return {...info,error:"请填写决议责任人。"};
+    if (change.certainty!=="已确认") return {...info,error:"待确认的决议可以保存，客户确认后才能应用。"};
+    if (change.acceptanceIds.some(id=>!matches.some(row=>row.id===id))) return {...info,error:"有验收项已删除或被替换，请重新选择。"};
+    if (matches.some(row=>isRequirement(row.requirement) && row.requirement!==index)) return {...info,error:"所选验收项已关联另一条需求，请重新选择。"};
+    return info;
+  }
+  const pendingDecisions = p => p.records.filter(r=>!r.applied && (r.change || r.values[2].trim() || r.values[4].trim())).map(r=>decisionReview(p,r));
+  function meetingVersion(p, selected) {
+    const review=pendingDecisions(p).filter(item=>!selected || selected.includes(item.record.id));
+    if (!review.length) return false;
+    const invalid=review.find(item=>item.error);
+    if (invalid) throw new Error(invalid.error);
+    const seenRequirements=new Set(), seenRows=new Set();
+    for (const {record,matches} of review) {
+      if (!record.change) continue;
+      const index=record.change.requirement;
+      if (seenRequirements.has(index) || matches.some(row=>seenRows.has(row.id))) {
+        throw new Error("所选决议修改了同一需求或验收项，请分别核对后应用。");
+      }
+      seenRequirements.add(index);
+      for (const row of matches) seenRows.add(row.id);
+    }
     checkpoint(p,"会议更新前");
-    for (const record of records) {
-      p.notes[record.section] += [p.notes[record.section]? "\n\n":"", record.values[2] ? "会议确认参数：" + record.values[2] : "", record.values[2]&&record.values[4]?"\n":"", record.values[4] ? "会议结论：" + record.values[4] : ""].join("");
+    for (const {record,requirement,matches,sections:affected} of review) {
+      if (record.change) {
+        const {requirement:index,value,certainty:state}=record.change;
+        record.appliedChange={
+          before:requirement.value,beforeCertainty:requirement.certainty,sections:affected,
+          acceptance:matches.map(row=>({id:row.id,item:row.item||"未命名验收项",method:row.method||"",before:acceptanceCriterion(p,row)}))
+        };
+        setRequirement(p,index,value.trim(),state);
+        for (const row of matches) {
+          row.requirement=index;
+          row.verification=verificationStates[0];
+        }
+      } else {
+        const entry=[record.values[2]&&"会议确认参数："+record.values[2],record.values[4]&&"会议结论："+record.values[4]].filter(Boolean).join("\n");
+        p.notes[record.section]=[p.notes[record.section],entry].filter(Boolean).join("\n\n");
+      }
       record.applied = true;
     }
     if (p.status !== "草稿") p.status = "设计中";
@@ -184,6 +261,11 @@ const Studio = (() => {
 
   function validate(data) {
     const string = x => typeof x==="string";
+    const unique = values => new Set(values).size===values.length;
+    const stringIds = ids => Array.isArray(ids)&&ids.every(id=>string(id)&&id.length)&&unique(ids);
+    const sectionList = list => Array.isArray(list)&&list.every(sectionIndex)&&unique(list);
+    const validChange = c => c===undefined || (c && (c.requirement===null||isRequirement(c.requirement))&&string(c.value)&&["待客户确认","已确认"].includes(c.certainty)&&stringIds(c.acceptanceIds)&&sectionList(c.sections));
+    const validApplied = c => c===undefined || (c&&string(c.before)&&certainty.includes(c.beforeCertainty)&&sectionList(c.sections)&&Array.isArray(c.acceptance)&&c.acceptance.every(row=>row&&["id","item","method","before"].every(k=>string(row[k]))));
     const graph = g => Array.isArray(g?.nodes) && Array.isArray(g.edges)
       && g.nodes.every(n=>n&&["id","label","type","detail","input","output","basis","direction"].every(k=>string(n[k]))&&Number.isFinite(n.x)&&Number.isFinite(n.y))
       && new Set(g.nodes.map(n=>n.id)).size===g.nodes.length
@@ -195,8 +277,11 @@ const Studio = (() => {
       && Object.keys(topology).every(k=>graph(p.graphs?.[k]))
       && p.optics && opticsInputs.every(k=>p.optics[k]===undefined||string(p.optics[k]))
       && Object.keys(tableDefs).every(k=>Array.isArray(p[k])&&p[k].every(row=>row&&tableDefs[k].every(([field])=>row[field]===undefined||string(row[field]))))
+      && unique(p.acceptance.filter(row=>row.id!==undefined).map(row=>row.id))
+      && p.acceptance.every(r=>(r.id===undefined||(string(r.id)&&r.id.length))&&(r.requirement===undefined||isRequirement(r.requirement))&&(r.verification===undefined||verificationStates.includes(r.verification)))
+      && (p.stations===undefined || (Array.isArray(p.stations)&&p.stations.length===stationNames.length&&p.stations.every(s=>s&&["camera","capture","purpose"].every(k=>string(s[k])))))
       && Array.isArray(p.images) && p.images.every(i=>i&&string(i.name)&&string(i.caption)&&string(i.data)&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i.data))
-      && Array.isArray(p.records) && p.records.every(r=>r&&string(r.id)&&string(r.date)&&Number.isInteger(r.section)&&r.section>=0&&r.section<sections.length&&Array.isArray(r.values)&&r.values.length===meetingFields.length&&r.values.every(string)&&typeof r.applied==="boolean");
+      && Array.isArray(p.records) && unique(p.records.map(r=>r?.id)) && p.records.every(r=>r&&string(r.id)&&string(r.date)&&sectionIndex(r.section)&&Array.isArray(r.values)&&r.values.length===meetingFields.length&&r.values.every(string)&&typeof r.applied==="boolean"&&validChange(r.change)&&validApplied(r.appliedChange)&&(!r.appliedChange||(r.applied&&r.change&&isRequirement(r.change.requirement))));
     return data?.format==="vision-solution-studio" && data.schema===1 && Array.isArray(data.projects)
       && new Set(data.projects.map(p=>p?.id)).size===data.projects.length
       && data.projects.every(p=>doc(p)&&Array.isArray(p.versions)&&p.versions.every(v=>v&&string(v.id)&&string(v.date)&&string(v.label)&&Number.isInteger(v.number)&&doc(v.snapshot)));
@@ -231,7 +316,7 @@ const Studio = (() => {
     });
   }
   const getAll = db=>transact(db,"readonly",(s,result)=>{const get=s.getAll();get.onsuccess=()=>result(get.result);});
-  const getOne = (db,id)=>transact(db,"readonly",(s,result)=>{const get=s.get(id);get.onsuccess=()=>result(get.result);});
+  const getOne = (db,id)=>transact(db,"readonly",(s,result)=>{const get=s.get(id);get.onsuccess=()=>result(get.result&&withAcceptanceIds(get.result));});
   const remove = (db,id,revision)=>transact(db,"readwrite",(s,_result,abort)=>{
     const get=s.get(id);
     get.onsuccess=()=>{
@@ -242,5 +327,5 @@ const Studio = (() => {
   const restore = (db,projects)=>transact(db,"readwrite",s=>{
     for (const p of projects) s.add({...clone(p),id:uid(),revision:1});
   });
-  return {statuses,certainty,requirements,sections,tabs,meetingFields,topology,graphNames,architectureTypes,tableDefs,templateNames,uid,now,clone,node,edge,base,makeTemplate,demo,calculate,checkpoint,copy,copyModule,meetingVersion,validate,open,save,getAll,getOne,remove,restore};
+  return {statuses,certainty,requirements,sections,tabs,meetingFields,verificationStates,stationNames,defaultStations,topology,graphNames,architectureTypes,tableDefs,templateNames,uid,now,clone,node,edge,base,makeTemplate,demo,calculate,checkpoint,copy,copyModule,isRequirement,acceptanceCriterion,setRequirement,pendingDecisions,meetingVersion,validate,open,save,getAll,getOne,remove,restore};
 })();

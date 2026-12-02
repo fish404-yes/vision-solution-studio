@@ -4,7 +4,7 @@
   const S=Studio,D=Documents,h=Drawing.esc;
   const $=id=>document.getElementById(id);
   const app=$("app"), dialog=$("dialog"), stage=$("meeting");
-  let db, projects=[], project=null, snapshot=null, chapter=0, selectedNode="", slide=0, notesOpen=false;
+  let db, projects=[], project=null, snapshot=null, chapter=0, selectedNode="", slide=-1, notesOpen=false;
   let pending=false, saveTimer=0, saving=null, failure=null, toastTimer=0;
   let filters={customer:"",title:"",type:"",date:""};
   const on=(el,event,fn,options)=>el?.addEventListener(event,fn,options);
@@ -63,6 +63,7 @@
     if(pending) await flush();
   }
   function modal(title,body,actionLabel,fn) {
+    dialog.classList.remove("wide-dialog");
     dialog.innerHTML='<h2>'+h(title)+'</h2><form id="modal-form">'+body+'<div class="row-actions"><button type="button" id="cancel-modal">'+(fn?"取消":"关闭")+'</button>'+(fn?'<button class="primary" type="submit">'+h(actionLabel)+'</button>':"")+'</div></form>';
     if(!dialog.open)dialog.showModal();
     click("cancel-modal",()=>dialog.close());
@@ -134,7 +135,7 @@
   const current=()=>snapshot||project;
   function editor() {
     const p=current();
-    app.innerHTML='<header class="project-head"><div><button class="text" id="to-library">‹ 方案库</button><h1 id="project-title">'+h(p.title)+'</h1><p class="muted" id="project-meta"></p></div><div class="row-actions"><button id="history">版本历史</button>'+(snapshot?'<button id="back-edit">返回编辑</button>':'<button id="checkpoint">保存版本</button>')+'<button id="docx">导出 Word</button><button id="pdf">导出 PDF</button><button class="primary" id="meeting-enter">会议模式</button></div></header><div class="workspace"><nav class="sidebar" aria-label="方案章节"><p class="caption">方案章节</p>'+S.tabs.map((name,i)=>'<button data-chapter="'+i+'"><span class="index">'+String(i+1).padStart(2,"0")+'</span>'+h(name)+'</button>').join("")+'</nav><article id="content" class="content"></article></div>';
+    app.innerHTML='<header class="project-head"><div><button class="text" id="to-library">‹ 方案库</button><h1 id="project-title">'+h(p.title)+'</h1><p class="muted" id="project-meta"></p></div><div class="row-actions"><button id="history">版本历史</button>'+(snapshot?'<button id="back-edit">返回编辑</button>':'<button id="checkpoint">保存版本</button>')+'<button id="delivery">交付预览</button><button class="primary" id="meeting-enter">会议模式</button></div></header><div class="workspace"><nav class="sidebar" aria-label="方案章节"><p class="caption">方案章节</p>'+S.tabs.map((name,i)=>'<button data-chapter="'+i+'"><span class="index">'+String(i+1).padStart(2,"0")+'</span>'+h(name)+'</button>').join("")+'</nav><article id="content" class="content"></article></div>';
     projectMeta();
     click("to-library",goHome);
     click("history",history);
@@ -147,8 +148,7 @@
       projectMeta();
       message("已保存 V"+project.versions.length+"。");
     }));
-    click("docx",()=>exportWord(current()));
-    click("pdf",()=>D.print(S.clone(current())));
+    click("delivery",showDelivery);
     click("meeting-enter",enterMeeting);
     app.querySelectorAll("[data-chapter]").forEach(b=>on(b,"click",()=>{
       chapter=Number(b.dataset.chapter);selectedNode="";renderChapter();
@@ -184,8 +184,22 @@
     const content=S.clone(p);
     message("正在生成可编辑 Word…");
     const blob=await D.word(content,minutes);
-    D.download(blob,D.filename(content.title)+(minutes?"-会议纪要":"-技术方案")+".docx");
+    D.download(blob,D.deliveryName(content,minutes)+".docx");
     message("Word 已生成。");
+  }
+  async function showDelivery() {
+    await flush();
+    const p=S.clone(current()), issues=D.reviewItems(p);
+    const counts=[
+      ["需求待核对",issues.requirements.length],["设备待选型",issues.hardware.length],["验收待验证或未通过",issues.verification.length]
+    ];
+    modal("客户交付预览",'<div class="delivery-tools"><div class="row-actions"><span class="status">'+h(D.version(p))+'</span>'+
+      counts.map(([name,count])=>'<span class="status '+(count?"pending-status":"")+'">'+h(name)+' '+count+' 项</span>').join("")+
+      '</div><div class="row-actions"><button type="button" id="docx">导出 Word</button><button type="button" class="primary" id="pdf">打印预览／保存 PDF</button></div></div>'+
+      '<div class="delivery-paper">'+D.reportHTML(p)+'</div>');
+    dialog.classList.add("wide-dialog");
+    click("docx",()=>exportWord(p));
+    click("pdf",()=>D.print(p));
   }
   function reusable() {
     modal("复用历史技术模块",'<div class="stack"><p>将所选来源的“'+h(S.sections[chapter])+'”复制到当前章节。当前方案先保存一个历史版本。</p><label class="field"><span>选择方案或历史版本</span><select id="reuse-source">'+projects.filter(p=>p.id!==project.id).flatMap(p=>['<option value="'+h(p.id)+'">'+h(p.title)+" · 编辑稿</option>",...p.versions.map(v=>'<option value="'+h(p.id+"|"+v.id)+'">'+h(p.title)+" · V"+v.number+"</option>")]).join("")+project.versions.map(v=>'<option value="'+h(project.id+"|"+v.id)+'">本方案 · V'+v.number+'</option>').join("")+'</select></label></div>',"复制到此章节",async()=>{
@@ -223,7 +237,9 @@
       case 2:
         module.insertAdjacentHTML("beforeend",panel("",field("系统类型",p.architectureType,"architecture-type",S.architectureTypes)));
         bindSave("architecture-type",v=>p.architectureType=v);
-        renderGraph("architecture");break;
+        renderGraph("architecture");
+        if(p.type===S.templateNames[0])renderStations();
+        break;
       case 3: renderTable("hardware","硬件配置表");break;
       case 4: renderOptics();break;
       case 5: renderGraph("algorithm");break;
@@ -245,11 +261,32 @@
       case 11: renderTable("plan","实施阶段和交付");break;
     }
   }
+  function renderStations() {
+    const p=project, stations=D.stationsFor(p);
+    const canEdit=!!p.stations;
+    const labels=[["camera","相机"],["capture","取像方式"],["purpose","用途"]];
+    const rows=canEdit?'<div class="station-editor">'+p.stations.map((s,i)=>'<fieldset class="stack"><legend>'+h(S.stationNames[i])+'</legend>'+
+      labels.map(([key,label])=>field(label,s[key],"station-"+i+"-"+key)).join("")+'</fieldset>').join("")+'</div>':"";
+    $("module").insertAdjacentHTML("beforeend",panel("三工位总览",'<div id="station-drawing"></div>'+rows+
+      (canEdit?"":'<button id="add-stations">启用三工位总览</button>')));
+    const refresh=()=>{
+      const data=D.stationsFor(p);
+      if(data)$("station-drawing").innerHTML='<img class="figure" alt="双相机三工位总览" src="'+h(Drawing.data(Drawing.stationFlow(S.stationNames,data)))+'">';
+    };
+    if(stations)refresh();
+    click("add-stations",()=>{p.stations=S.defaultStations();dirty();renderChapter();});
+    if(canEdit) p.stations.forEach((s,i)=>labels.forEach(([key])=>bindSave("station-"+i+"-"+key,v=>{s[key]=v;refresh();})));
+  }
   function renderRequirements(){
     const p=project;
     $("module").insertAdjacentHTML("beforeend",panel("客户需求分析表",'<div class="table-wrap"><table class="edit-table"><thead><tr><th>需求项</th><th>技术要求</th><th>确认状态</th></tr></thead><tbody>'+S.requirements.map((name,i)=>'<tr><th scope="row" class="req-name">'+h(name)+'</th><td>'+control(p.requirements[i].value,"requirement-"+i,"textarea",name)+'</td><td class="req-state">'+control(p.requirements[i].certainty,"certainty-"+i,S.certainty,name+"确认状态")+'</td></tr>').join("")+'</tbody></table></div>'));
     S.requirements.forEach((_,i)=>{
-      bindSave("requirement-"+i,v=>{p.requirements[i].value=v;if(v&&p.requirements[i].certainty==="未提供"){p.requirements[i].certainty="待客户确认";$("certainty-"+i).value="待客户确认";}});
+      bindSave("requirement-"+i,v=>{
+        const previous=p.requirements[i];
+        const state=!v.trim()?"未提供":previous.certainty==="未提供"||previous.certainty==="已确认"&&previous.value!==v?"待客户确认":previous.certainty;
+        S.setRequirement(p,i,v,state);
+        $("certainty-"+i).value=state;
+      });
       bindSave("certainty-"+i,v=>p.requirements[i].certainty=v);
     });
   }
@@ -261,17 +298,40 @@
   }
   function renderTable(key,title) {
     const p=project,defs=S.tableDefs[key], rows=p[key];
+    const acceptance=key==="acceptance";
+    const linked=row=>acceptance&&S.isRequirement(row.requirement);
+    const cell=(row,i,col,label,choices)=>{
+      const id=key+"-"+i+"-"+col;
+      if (col==="criterion"&&linked(row)) return '<label class="field"><span class="status">关联 '+h(S.requirements[row.requirement])+'</span><textarea id="'+id+'" aria-label="'+h(label+" "+(i+1))+'" readonly>'+h(S.acceptanceCriterion(p,row))+'</textarea></label><button id="unlink-'+i+'" class="text">解除关联</button>';
+      return control(row[col]??choices?.[0]??"",id,choices||"textarea",label+" "+(i+1));
+    };
     if(!$("table-"+key)) $("module").insertAdjacentHTML("beforeend",panel(title,'<div id="table-'+key+'"></div>'));
     $("table-"+key).innerHTML='<div class="table-wrap"><table class="edit-table"><thead><tr>'+defs.map(([,label])=>'<th scope="col">'+h(label)+'</th>').join("")+'<th scope="col">操作</th></tr></thead><tbody>'+
-      rows.map((row,i)=>'<tr>'+defs.map(([col,label,choices])=>'<td>'+control(row[col]??choices?.[0]??"",key+"-"+i+"-"+col,choices||"textarea",label+" "+(i+1))+'</td>').join("")+'<td><button class="remove danger" id="remove-'+key+'-'+i+'" aria-label="删除第 '+(i+1)+' 行">删除</button></td></tr>').join("")+
+      rows.map((row,i)=>'<tr>'+defs.map(([col,label,choices])=>'<td>'+cell(row,i,col,label,choices)+'</td>').join("")+'<td><button class="remove danger" id="remove-'+key+'-'+i+'" aria-label="删除第 '+(i+1)+' 行">删除</button></td></tr>').join("")+
       (rows.length?"":'<tr><td colspan="'+(defs.length+1)+'">尚无记录</td></tr>')+'</tbody></table></div><button class="text" id="add-'+key+'">＋ 添加一行</button>';
     click("add-"+key,()=>{
       rows.push(Object.fromEntries(defs.map(([col,_label,choices])=>[col,choices?.[0]||""])));
+      if(acceptance)rows.at(-1).id=S.uid();
       dirty();renderTable(key,title);updateTiming();
       $(key+"-"+(rows.length-1)+"-"+defs[0][0]).focus();
     });
     rows.forEach((row,i)=>{
-      defs.forEach(([col])=>bindSave(key+"-"+i+"-"+col,v=>{row[col]=v;if(key==="sequence")updateTiming();}));
+      defs.forEach(([col])=>{
+        if(col==="criterion"&&linked(row))return;
+        bindSave(key+"-"+i+"-"+col,v=>{
+          if(acceptance&&["item","method","criterion"].includes(col)&&row[col]!==v) {
+            row.verification=S.verificationStates[0];
+            $(key+"-"+i+"-verification").value=row.verification;
+          }
+          row[col]=v;
+          if(key==="sequence")updateTiming();
+        });
+      });
+      if(linked(row))click("unlink-"+i,()=>{
+        row.criterion=S.acceptanceCriterion(p,row);
+        delete row.requirement;
+        dirty();renderTable(key,title);
+      });
       click("remove-"+key+"-"+i,()=>{rows.splice(i,1);dirty();renderTable(key,title);updateTiming();});
     });
   }
@@ -380,60 +440,154 @@
     refresh();inspect();
   }
   function enterMeeting() {
-    slide=chapter;notesOpen=false;
+    slide=-1;notesOpen=false;
     stage.hidden=false;
     renderMeeting();
-    stage.requestFullscreen?.().catch(()=>{});
+    stage.focus();
   }
   async function exitMeeting() {
     if(document.fullscreenElement===stage)await document.exitFullscreen();
     stage.hidden=true;
     editor();
+    $("meeting-enter").focus();
   }
   function turn(change) {
-    slide=Math.max(0,Math.min(S.sections.length-1,slide+change));
+    slide=Math.max(-1,Math.min(S.sections.length-1,slide+change));
+    if(slide<0)notesOpen=false;
     renderMeeting();
   }
+  async function toggleFullscreen() {
+    const status=$("fullscreen-status");
+    try {
+      if(document.fullscreenElement===stage) await document.exitFullscreen();
+      else if(document.fullscreenEnabled) await stage.requestFullscreen();
+      else throw new Error();
+      status.textContent="";
+    } catch {
+      status.textContent="当前浏览器未进入系统全屏，可继续使用会议展示。";
+    }
+  }
+  function fullscreenLabel() {
+    if($("full-screen")) $("full-screen").textContent=document.fullscreenElement===stage?"退出全屏":"全屏";
+  }
+  on(document,"fullscreenchange",fullscreenLabel);
   function renderMeeting() {
     const p=current();
-    stage.innerHTML='<header class="meeting-bar"><strong>'+h(p.title)+'</strong><div class="row-actions"><button id="full-screen">全屏</button>'+(!snapshot?'<button id="toggle-notes">'+(notesOpen?"隐藏讨论":"记录讨论")+'</button><button id="minutes">会议纪要</button>':"")+'<button id="meet-exit">退出会议</button></div></header><main class="meeting-stage"><div class="'+(notesOpen?"meeting-layout":"")+'"><article class="slide"><p class="overline">'+h(p.demo?"模拟样例 · ":"")+h(D.version(p))+'</p><h1>'+h(S.sections[slide])+'</h1>'+D.htmlBlocks(D.blocks(p,slide,true))+'</article>'+(notesOpen?'<aside id="meeting-notes" class="meeting-notes"></aside>':"")+'</div></main><footer class="meeting-footer"><span>章节 '+(slide+1)+' / '+S.sections.length+'</span><select id="slide-select" aria-label="会议章节">'+options(S.sections,S.sections[slide])+'</select><div class="row-actions"><button id="previous-slide"'+(!slide?" disabled":"")+'>上一节</button><button id="next-slide"'+(slide===S.sections.length-1?" disabled":"")+'>下一节</button></div></footer>';
+    const slides=["方案总览",...S.sections];
+    const overview=slide===-1, title=slides[slide+1];
+    const nav=overview?'<div class="row-actions overview-links">'+[[1,"技术指标"],[2,"系统架构"],[6,"坐标转换"],[7,"PLC 握手"]].map(([i,name])=>'<button class="text" data-overview-slide="'+i+'">'+h(name)+'</button>').join("")+'</div>':"";
+    stage.innerHTML='<header class="meeting-bar"><div><strong>'+h(p.title)+'</strong><div id="fullscreen-status" role="status"></div></div><div class="row-actions"><button id="full-screen">全屏</button>'+(!snapshot?'<button id="toggle-notes">'+(notesOpen?"隐藏讨论":"记录讨论")+'</button><button id="minutes">会议纪要</button>':"")+'<button id="meet-exit">退出会议</button></div></header><main class="meeting-stage"><div class="'+(notesOpen?"meeting-layout":"")+'"><article class="slide"><p class="overline">'+h(p.demo?"模拟样例 · ":"")+h(D.version(p))+'</p><h1>'+h(title)+'</h1>'+nav+D.htmlBlocks(overview?D.overview(p):D.blocks(p,slide,true))+'</article>'+(notesOpen?'<aside id="meeting-notes" class="meeting-notes"></aside>':"")+'</div></main><footer class="meeting-footer"><span>'+(overview?"方案总览":"章节 "+(slide+1)+" / "+S.sections.length)+'</span><select id="slide-select" aria-label="会议章节">'+options(slides,title)+'</select><div class="row-actions"><button id="previous-slide"'+(overview?" disabled":"")+'>上一节</button><button id="next-slide"'+(slide===S.sections.length-1?" disabled":"")+'>下一节</button></div></footer>';
     if(notesOpen)renderNotes();
-    click("full-screen",()=>stage.requestFullscreen?.());
+    fullscreenLabel();
+    click("full-screen",toggleFullscreen);
     click("meet-exit",exitMeeting);
     click("previous-slide",()=>turn(-1));click("next-slide",()=>turn(1));
-    click("toggle-notes",()=>{notesOpen=!notesOpen;renderMeeting();});
-    bind("slide-select",v=>{slide=S.sections.indexOf(v);renderMeeting();});
+    click("toggle-notes",()=>{if(overview)slide=1;notesOpen=!notesOpen;renderMeeting();});
+    bind("slide-select",v=>{slide=slides.indexOf(v)-1;if(slide<0)notesOpen=false;renderMeeting();});
+    stage.querySelectorAll("[data-overview-slide]").forEach(b=>on(b,"click",()=>{slide=Number(b.dataset.overviewSlide);renderMeeting();}));
     click("minutes",showMinutes);
   }
   function renderNotes() {
     const r=project.records.filter(entry=>entry.section===slide);
     const el=$("meeting-notes");
-    el.innerHTML='<h2>本章节讨论</h2><button id="new-record" class="primary">添加讨论记录</button><div class="stack">'+r.map((entry,i)=>'<fieldset><legend>讨论 '+(i+1)+' '+(entry.applied?"· 已归入版本":"")+'</legend><div class="stack">'+S.meetingFields.map((label,k)=>field(label,entry.values[k],"record-"+i+"-"+k,k===6?"text":"textarea")).join("")+'<button class="danger" id="remove-record-'+i+'">移除记录</button></div></fieldset>').join("")+'</div>';
+    el.innerHTML='<h2>本章节讨论</h2><button id="new-record" class="primary">添加讨论记录</button><div class="stack">'+r.map((entry,i)=>{
+      const locked=!!entry.appliedChange;
+      const notes=locked?'<p>'+h(S.requirements[entry.change.requirement]+" · "+entry.values[6])+'</p><p>'+h((entry.appliedChange.before||"未填写")+" → "+entry.change.value)+'</p><p class="inline-note">'+h(entry.appliedChange.sections.map(i=>S.sections[i]).join("、"))+'</p>':S.meetingFields.map((label,k)=>field(label,entry.values[k],"record-"+i+"-"+k,k===6?"text":"textarea")).join("");
+      const buttons=locked?"":'<div class="row-actions"><button id="link-decision-'+i+'">'+(entry.change?"移除参数关联":"关联技术指标")+'</button><button class="danger" id="remove-record-'+i+'">移除记录</button></div>';
+      return '<fieldset><legend>讨论 '+(i+1)+(entry.applied?" · 已归入版本":"")+'</legend><div class="stack">'+notes+(entry.change&&!locked?decisionFields(entry,i):"")+buttons+'</div></fieldset>';
+    }).join("")+'</div>';
     click("new-record",()=>{
       project.records.push({id:S.uid(),date:S.now(),section:slide,values:S.meetingFields.map(()=>""),applied:false});
       dirty();renderNotes();$("record-"+r.length+"-0").focus();
     });
     r.forEach((entry,i)=>{
+      if(entry.appliedChange)return;
       S.meetingFields.forEach((_,k)=>bindSave("record-"+i+"-"+k,v=>{entry.values[k]=v;if(k===2||k===4)entry.applied=false;}));
       click("remove-record-"+i,()=>{project.records=project.records.filter(item=>item.id!==entry.id);dirty();renderNotes();});
+      click("link-decision-"+i,()=>{
+        if(entry.change)delete entry.change;
+        else {entry.change={requirement:null,value:"",certainty:"待客户确认",acceptanceIds:[],sections:[]};entry.applied=false;}
+        dirty();renderNotes();
+      });
+      if(entry.change)bindDecision(entry.change,i);
     });
+  }
+  function decisionFields(entry,i) {
+    const change=entry.change;
+    const related=project.acceptance.filter(row=>row.requirement===undefined||row.requirement===change.requirement||change.acceptanceIds.includes(row.id));
+    const check=(kind,value,label,checked,disabled=false)=>'<label class="check"><input type="checkbox" data-decision="'+i+'" data-kind="'+kind+'" value="'+h(value)+'"'+(checked?" checked":"")+(disabled?" disabled":"")+'><span>'+h(label)+'</span></label>';
+    const rows=related.map((row,j)=>{
+      const alreadyLinked=S.isRequirement(row.requirement)&&row.requirement===change.requirement;
+      const label=(row.item||"未命名验收项 "+(j+1))+(alreadyLinked?"（已关联）":"");
+      return check("acceptanceIds",row.id,label,alreadyLinked||change.acceptanceIds.includes(row.id),alreadyLinked);
+    });
+    for(const id of change.acceptanceIds.filter(id=>!related.some(row=>row.id===id))) rows.push(check("acceptanceIds",id,"验收项已移除，取消选择后可继续",true));
+    const extra=[2,3,4,5,6,7,8,9,11].filter(s=>s!==entry.section);
+    return '<div class="decision-fields stack"><label class="field"><span>关联需求</span><select id="decision-requirement-'+i+'"><option value="">选择需求</option>'+
+      S.requirements.map((name,index)=>'<option value="'+index+'"'+(index===change.requirement?" selected":"")+'>'+h(name)+'</option>').join("")+'</select></label>'+
+      (S.isRequirement(change.requirement)?'<p class="inline-note">当前值　'+h(project.requirements[change.requirement].value||"未填写")+'</p>':"")+
+      field("变更后的需求值",change.value,"decision-value-"+i,"textarea")+
+      field("客户确认状态",change.certainty,"decision-state-"+i,["待客户确认","已确认"])+
+      '<details open><summary>关联验收项</summary><div class="check-list">'+(rows.join("")||'<p class="inline-note">当前方案尚无可关联的验收项。</p>')+'</div></details>'+
+      '<details><summary>其他需复核的章节</summary><div class="check-list">'+extra.map(s=>check("sections",s,S.sections[s],change.sections.includes(s))).join("")+'</div></details></div>';
+  }
+  function bindDecision(change,i) {
+    bindSave("decision-requirement-"+i,v=>{
+      change.requirement=v===""?null:Number(v);
+      change.acceptanceIds=[];
+      renderNotes();
+      $("decision-requirement-"+i).focus();
+    });
+    bindSave("decision-value-"+i,v=>change.value=v);
+    bindSave("decision-state-"+i,v=>change.certainty=v);
+    stage.querySelectorAll('[data-decision="'+i+'"]').forEach(el=>on(el,"change",()=>{
+      const key=el.dataset.kind,value=key==="sections"?Number(el.value):el.value;
+      change[key]=el.checked?[...change[key],value]:change[key].filter(v=>v!==value);
+      dirty();
+    }));
   }
   function showMinutes() {
     const p=project;
     if(document.fullscreenElement===stage)stage.appendChild(dialog);
-    modal("会议纪要",'<p>'+p.records.length+' 条讨论记录。将已确认参数和讨论结论写入对应章节时，会先保留当前版本，再创建会议更新版。</p><div class="row-actions"><button type="button" id="minutes-word">下载 Word 纪要</button><button type="button" id="minutes-pdf">导出 PDF 纪要</button><button type="button" id="merge-meeting" class="primary">应用结论并创建版本</button></div>');
+    modal("会议纪要",'<p>'+p.records.length+' 条讨论记录</p><div class="row-actions"><button type="button" id="minutes-word">下载 Word 纪要</button><button type="button" id="minutes-pdf">导出 PDF 纪要</button><button type="button" id="merge-meeting" class="primary">核对并应用决议</button></div>');
     on(dialog,"close",()=>document.body.appendChild(dialog),{once:true});
     click("minutes-word",()=>exportWord(p,true));
     click("minutes-pdf",()=>D.print(S.clone(p),true));
-    click("merge-meeting",async()=>{
-      await flush();
-      if(!S.meetingVersion(p)){message("请先填写尚未归档的确认参数或讨论结论。");return;}
-      dirty();await flush();dialog.close();renderMeeting();
-      message("已创建会议更新版 V"+p.versions.length+"。");
+    click("merge-meeting",reviewDecisions);
+  }
+  function reviewDecisions() {
+    const p=project, review=S.pendingDecisions(p);
+    const items=review.map(({record,requirement,matches,sections:affected,error})=>{
+      const change=record.change;
+      const lines=change&&requirement?[
+        [S.requirements[change.requirement]+"（"+requirement.certainty+" → "+change.certainty+"）",requirement.value||"未填写",change.value||"待填写"],
+        ...matches.map(row=>[row.item||"未命名验收项",S.acceptanceCriterion(p,row)||"未填写",change.value||"待填写"])
+      ]:[];
+      const details=lines.length?D.htmlBlocks([{type:"table",headers:["更新项","变更前","变更后"],rows:lines}]):'<p>'+h([record.values[2],record.values[4]].filter(Boolean).join("\n"))+'</p>';
+      const methods=matches?.filter(row=>row.method?.trim()).map(row=>'<li>'+h((row.item||"验收项")+" · "+row.method)+'</li>').join("");
+      return '<fieldset class="decision-review"><legend>'+h(change?"参数变更":"章节结论")+'</legend><label class="check"><input name="decision" type="checkbox" value="'+h(record.id)+'"'+(error?" disabled":" checked")+'><span>'+h(error||"应用此决议")+'</span></label>'+details+
+        (methods?'<p>验收方法</p><ul>'+methods+'</ul>':"")+
+        '<p class="inline-note">'+h("责任人　"+(record.values[6]||"未填写")+(affected?"　影响章节　"+affected.map(i=>S.sections[i]).join("、"):""))+'</p></fieldset>';
     });
+    const apply=async form=>{
+      const selected=form.getAll("decision");
+      if(!selected.length){$("review-error").textContent="请选择一项已确认的决议。";return false;}
+      await flush();
+      try {
+        if(!S.meetingVersion(p,selected))return false;
+      } catch(error) {
+        $("review-error").textContent=error.message;
+        return false;
+      }
+      dirty();await flush();
+      renderMeeting();
+      message("已保存会前版本并生成 V"+p.versions.length+"。");
+    };
+    modal("核对会议决议",review.length?'<div class="stack">'+items.join("")+'<p id="review-error" role="status" class="error-text"></p></div>':'<p>当前没有待应用的会议决议。</p>',"确认并生成新版本",review.some(item=>!item.error)?apply:null);
+    dialog.classList.add("wide-dialog");
   }
   on(document,"keydown",event=>{
-    if(stage.hidden||dialog.open||event.target.matches("input, textarea, select, [contenteditable]"))return;
+    if(stage.hidden||dialog.open||event.target.matches?.("input, textarea, select, [contenteditable]"))return;
     if(["ArrowRight","PageDown","ArrowLeft","PageUp"].includes(event.key)){
       event.preventDefault();
       turn(["ArrowRight","PageDown"].includes(event.key)?1:-1);

@@ -6,16 +6,16 @@
 <meta name="description" content="工业视觉技术方案设计、技术会议与正式文档交付">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Vision Solution Studio | 工业视觉技术方案设计中心</title>
-<link rel="stylesheet" href="./style.css">
-<script defer src="./model.js"></script>
-<script defer src="./diagrams.js"></script>
-<script defer src="./documents.js"></script>
-<script defer src="./app.js"></script>
+<link rel="stylesheet" href="./style.css?v=2">
+<script defer src="./model.js?v=2"></script>
+<script defer src="./diagrams.js?v=2"></script>
+<script defer src="./documents.js?v=2"></script>
+<script defer src="./app.js?v=2"></script>
 </head>
 <body>
 <header class="top"><button id="home" class="wordmark" type="button"><span class="logo" aria-hidden="true">▣</span><span>Vision Solution Studio<small>工业视觉技术方案设计中心</small></span></button><span id="save-state" role="status"></span><div class="toolbar"><button id="backup">备份 JSON</button><button id="restore">恢复 JSON</button></div></header>
 <main id="app" aria-label="方案工作区"></main>
-<div id="meeting" hidden></div>
+<div id="meeting" tabindex="-1" hidden></div>
 <dialog id="dialog"></dialog>
 <div id="notice" role="status" aria-live="polite"></div>
 <input type="file" id="backup-file" accept=".json,application/json" hidden>

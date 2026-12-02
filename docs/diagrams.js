@@ -67,6 +67,19 @@ const Drawing = (() => {
       return svg(w,h,"通讯握手时序 "+(part+1),heads+signals);
     });
   }
+  function stationFlow(names,stations) {
+    const cards=stations.map((station,i)=>{
+      const x=12+i*292;
+      const fields=[station.camera,station.capture,station.purpose].map((value,j)=>{
+        const trimmed=size(value||"待确认",18);
+        const label=trimmed.length<(value||"").length?size(trimmed,17)+"…":trimmed;
+        return text(18,81+j*31,label,'font-size="16" fill="'+colors.muted+'"');
+      }).join("");
+      const connector=i<stations.length-1?'<path d="M'+(x+260)+' 93h27" fill="none" stroke="'+colors.edge+'" stroke-width="2" marker-end="url(#studio-arrow)"/>':"";
+      return '<g transform="translate('+x+' 12)"><rect x="0" y="0" width="260" height="162" rx="7" fill="#f5f9fb" stroke="'+colors.line+'"/><rect x="0" y="0" width="260" height="46" rx="7" fill="#18394d"/>'+text(18,30,names[i],'fill="#fff" font-size="21" font-weight="bold"')+fields+'<title>'+esc([names[i],station.camera,station.capture,station.purpose].join(" · "))+'</title></g>'+connector;
+    }).join("");
+    return svg(870,186,"双相机三工位总览",cards);
+  }
   function data(svgText) {return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svgText);}
   async function png(svgText) {
     const image=new Image();
@@ -79,5 +92,5 @@ const Drawing = (() => {
     canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
     return {blob:await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("图形转换失败")),"image/png")),width:canvas.width,height:canvas.height};
   }
-  return {esc,graph,sequence,data,png,width,box};
+  return {esc,graph,sequence,stationFlow,data,png,width,box};
 })();
