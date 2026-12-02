@@ -196,6 +196,7 @@ const Documents = (() => {
     return wrapper("w:styles",'xmlns:w="'+wNS+'"',
       definition("Normal","Normal",21,'<w:spacing w:after="105" w:line="288" w:lineRule="auto"/>',color("253C50"))+
       definition("Title","Title",52,'<w:spacing w:before="160" w:after="290"/><w:keepNext/>',"<w:b/>"+color("14384D"))+
+      definition("BookTitle","Plan title",43,'<w:keepNext/><w:spacing w:before="135" w:after="200"/>',"<w:b/>"+color("14384D"))+
       definition("CoverKicker","Cover Kicker",24,'<w:spacing w:before="2880" w:after="180"/><w:keepNext/>',"<w:b/>"+color("0A6A68"))+
       definition("CoverMeta","Cover Metadata",23,'<w:spacing w:before="110" w:after="35"/>',color("38576B"))+
       definition("Heading1","heading 1",34,'<w:keepNext/><w:keepLines/><w:spacing w:before="250" w:after="140"/><w:outlineLvl w:val="0"/>',"<w:b/>"+color("14384D"))+
@@ -238,14 +239,14 @@ const Documents = (() => {
     [8,10].forEach(p=>sv.setUint16(p,files.length,true));
     return new Blob([...local,...central,stop],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
   }
-  async function word(p,minutes=false) {
+  async function word(p,minutes=false,plan=null) {
     const media=[], rels=[["rId1","styles","styles.xml"],["rId2","header","header1.xml"],["rId3","footer","footer1.xml"],["rId4","settings","settings.xml"]];
     async function imageBlock(b) {
       const converted=await Drawing.png(b.source);
       const id=media.length+5,path="media/image"+id+".png";
       media.push(["word/"+path,new Uint8Array(await converted.blob.arrayBuffer())]);
       rels.push(["rId"+id,"image",path]);
-      const scale=Math.min(6440000/converted.width,6200000/converted.height),cx=Math.round(scale*converted.width),cy=Math.round(scale*converted.height);
+      const scale=Math.min((b.maxWidth||6440000)/converted.width,(b.maxHeight||6200000)/converted.height),cx=Math.round(scale*converted.width),cy=Math.round(scale*converted.height);
       const name=xml(b.caption);
       const inline='<w:r><w:drawing><wp:inline><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+id+'" name="'+name+'"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="'+name+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId'+id+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
       return para(inline,"Picture","",true)+para(b.caption,"Caption");
@@ -253,10 +254,22 @@ const Documents = (() => {
     async function convert(b) {
       if(b.type==="table")return wordTable(b);
       if(b.type==="image")return imageBlock(b);
+      if(b.type==="placeholder")return para(b.label+"　"+b.value,"Caption");
+      if(b.type==="gallery"){
+        const cell=Math.floor(10195/b.blocks.length);
+        const cells=await Promise.all(b.blocks.map(block=>convert({...block,maxWidth:cell*635-180000,maxHeight:1620000})));
+        return '<w:tbl><w:tblPr><w:tblW w:w="10195" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+cells.map(()=>'<w:gridCol w:w="'+cell+'"/>').join("")+'</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'+cells.map(content=>'<w:tc><w:tcPr><w:tcW w:w="'+cell+'" w:type="dxa"/></w:tcPr>'+content+'</w:tc>').join("")+'</w:tr></w:tbl>'+para("","TableGap");
+      }
       return para(b.title||b.value,b.type==="heading"?"Heading2":"");
     }
     let body;
-    if(minutes) {
+    if(plan) {
+      body=para(plan.label,"CoverMeta")+para(plan.title,"BookTitle")+para(plan.meta,"CoverMeta");
+      for(const [i,group] of plan.groups.entries()){
+        if(i)body+=pageBreak+para(group.title,"Heading1");
+        for(const b of group.blocks)body+=await convert(b);
+      }
+    } else if(minutes) {
       body=para("技术会议纪要","Title");
       for(const b of minutesContents(p)) body+=await convert(b);
     } else {
@@ -272,9 +285,9 @@ const Documents = (() => {
         for(const b of blocks(p,i)) body+=await convert(b);
       }
     }
-    const section='<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1080" w:right="850" w:bottom="965" w:left="850" w:header="435" w:footer="435" w:gutter="0"/>'+(!minutes?"<w:titlePg/>":"")+'</w:sectPr>';
+    const section='<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1080" w:right="850" w:bottom="965" w:left="850" w:header="435" w:footer="435" w:gutter="0"/>'+(!minutes&&!plan?"<w:titlePg/>":"")+'</w:sectPr>';
     const types=wrapper("Types",'xmlns="http://schemas.openxmlformats.org/package/2006/content-types"','<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'+["document","styles","settings","header1","footer1"].map((n,i)=>'<Override PartName="/word/'+n+'.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.'+["document.main","styles","settings","header","footer"][i]+'+xml"/>').join(""));
-    return zip([["[Content_Types].xml",types],["_rels/.rels",relationships([["rId1","officeDocument","word/document.xml"]])],["word/_rels/document.xml.rels",relationships(rels)],["word/styles.xml",styles],["word/settings.xml",wrapper("w:settings",'xmlns:w="'+wNS+'"','<w:updateFields w:val="true"/>')],["word/header1.xml",wrapper("w:hdr",docNS,para("VISION SOLUTION STUDIO","Header"))],["word/footer1.xml",wrapper("w:ftr",docNS,para(run(version(p))+'<w:r><w:tab/></w:r>'+run("第 ")+field("PAGE","1")+run(" 页"),"Footer","",true))],["word/document.xml",wrapper("w:document",docNS,"<w:body>"+body+section+"</w:body>")],...media]);
+    return zip([["[Content_Types].xml",types],["_rels/.rels",relationships([["rId1","officeDocument","word/document.xml"]])],["word/_rels/document.xml.rels",relationships(rels)],["word/styles.xml",styles],["word/settings.xml",wrapper("w:settings",'xmlns:w="'+wNS+'"','<w:updateFields w:val="true"/>')],["word/header1.xml",wrapper("w:hdr",docNS,para("VISION SOLUTION STUDIO","Header"))],["word/footer1.xml",wrapper("w:ftr",docNS,para(run(plan?plan.label:version(p))+'<w:r><w:tab/></w:r>'+run("第 ")+field("PAGE","1")+run(" 页"),"Footer","",true))],["word/document.xml",wrapper("w:document",docNS,"<w:body>"+body+section+"</w:body>")],...media]);
   }
   return {metrics,opticsLabels,opticsNotes,blocks,htmlBlocks,reportHTML,print,word,download,version,deliveryName,reviewItems,overview,stationsFor};
 })();
