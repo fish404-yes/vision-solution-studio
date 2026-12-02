@@ -104,3 +104,20 @@ test("导出同一标题及四块正文为 Word",async()=>{
     assert.ok(raw.includes(phrase));
   }
 });
+test("Word 中并排配图各自拥有独立的图像引用",async()=>{
+  const drawing=vm.runInContext("Drawing",ctx);
+  const png=drawing.png;
+  drawing.png=async source=>({width:80,height:60,blob:new Blob([source])});
+  try{
+    const p=sample();
+    p.items[0].setup={...markImage};
+    p.items[0].effect.data="data:image/png;base64,AQ==";
+    const blob=await R.word(R.plan(p));
+    const raw=Buffer.from(await blob.arrayBuffer()).toString("utf8");
+    assert.deepEqual(Array.from(raw.matchAll(/r:embed="(rId[0-9]+)"/g),match=>match[1]),["rId5","rId6"]);
+    assert.match(raw,/Target="media\/image5\.png"/);
+    assert.match(raw,/Target="media\/image6\.png"/);
+  }finally{
+    drawing.png=png;
+  }
+});

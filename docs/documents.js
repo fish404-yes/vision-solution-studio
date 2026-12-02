@@ -241,9 +241,10 @@ const Documents = (() => {
   }
   async function word(p,minutes=false,plan=null) {
     const media=[], rels=[["rId1","styles","styles.xml"],["rId2","header","header1.xml"],["rId3","footer","footer1.xml"],["rId4","settings","settings.xml"]];
+    let nextImageId=5;
     async function imageBlock(b) {
+      const id=nextImageId++,path="media/image"+id+".png";
       const converted=await Drawing.png(b.source);
-      const id=media.length+5,path="media/image"+id+".png";
       media.push(["word/"+path,new Uint8Array(await converted.blob.arrayBuffer())]);
       rels.push(["rId"+id,"image",path]);
       const scale=Math.min((b.maxWidth||6440000)/converted.width,(b.maxHeight||6200000)/converted.height),cx=Math.round(scale*converted.width),cy=Math.round(scale*converted.height);
