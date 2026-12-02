@@ -342,6 +342,7 @@
     renderMetrics();
     $("module").insertAdjacentHTML("beforeend",panel("安装与景深验证",'<div class="fields">'+field("工作距离与安装记录",p.optics.mount,"mount","textarea")+field("景深与实物验证记录",p.optics.dof,"dof","textarea")+'</div>'));
     ["mount","dof"].forEach(k=>bindSave(k,v=>p.optics[k]=v));
+    $("module").insertAdjacentHTML("beforeend",panel("工位打光试验",'<p class="inline-note">并排比较各工位的成像原图，记录相机、镜头、光源参数及选型依据。</p><a class="tool-link" href="./lighting/">打开打光与选型记录</a>'));
     renderTable("lightRows","光源方案比较");
     $("module").insertAdjacentHTML("beforeend",panel("产品照片与打光对比",'<label class="field"><span>添加图片（JPEG、PNG 或 WebP）</span><input id="product-image" type="file" multiple accept="image/jpeg,image/png,image/webp"></label><div id="images" class="image-list"></div>'));
     on($("product-image"),"change",e=>perform(async()=>{

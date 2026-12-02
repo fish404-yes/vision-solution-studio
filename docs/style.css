@@ -10,9 +10,13 @@ button.primary{background:var(--teal);border-color:var(--teal);color:#fff}
 button.primary:hover{background:#075957}
 button.danger{color:#962e24}
 button.text{border:0;background:transparent;color:var(--teal);padding-inline:5px}
+.tool-link{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:5px;background:white;color:var(--teal);padding:8px 13px;line-height:1.45;text-decoration:none;white-space:nowrap}
+.tool-link:hover{background:#eef5f7;border-color:#9eb6c4}
 [hidden]{display:none!important}
 .top{min-height:68px;display:flex;align-items:center;gap:22px;padding:12px clamp(15px,3vw,45px);background:var(--navy);color:white}
 .top button:not(.wordmark){background:#223e53;border-color:#536d80;color:#fff}
+.top .tool-link{background:#315364;border-color:#668395;color:white}
+.top .tool-link:hover{background:#3b6273}
 .wordmark{display:flex;align-items:center;gap:12px;color:white;background:none;border:0;padding:0;font-weight:700;text-align:left;font-size:18px;line-height:1.2;letter-spacing:.015em}
 .wordmark:hover{background:none}
 .wordmark small{display:block;font-weight:400;color:#ccdae4;margin-top:5px;font-size:12px;letter-spacing:.06em}
@@ -166,6 +170,7 @@ dialog .version-row{display:flex;justify-content:space-between;align-items:cente
 @media(max-width:850px){
   .top{gap:10px;flex-wrap:wrap}
   .top .toolbar{margin-left:auto}.top button:not(.wordmark){padding:5px 8px;font-size:13px}
+  .top .tool-link{padding:5px 8px;font-size:13px}
   .workspace{grid-template-columns:minmax(0,1fr)}
   .sidebar{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px 10px}
   .sidebar .caption{display:none}
