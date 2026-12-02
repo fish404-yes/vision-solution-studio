@@ -96,6 +96,17 @@ dialog::backdrop{background:#122b3a99}
 .dialog-head{border-bottom:1px solid var(--rule)}
 .dialog-body{padding:16px}
 .dialog-actions{border-top:1px solid var(--rule);justify-content:flex-end}
+dialog.optical-dialog{width:min(96vw,1010px);max-height:94vh;overflow:hidden}
+.optical-dialog form{display:flex;flex-direction:column;max-height:calc(94vh - 2px)}
+.optical-dialog .dialog-head,.optical-dialog .dialog-actions{flex:none}
+.optical-dialog .dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.optical-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:10px}
+.optical-details{border:1px solid var(--rule);border-radius:5px;padding:9px 11px}
+.optical-details summary{cursor:pointer;font-weight:620;color:var(--teal)}
+.optical-lens{margin:10px 0 6px}
+.optical-view{overflow:auto;border:1px solid var(--rule);border-radius:5px;background:#fff}
+.optical-view canvas{display:block;width:100%;min-width:570px;max-width:880px;height:auto;margin:auto}
+.optical-warning{color:#915121;font-weight:650}
 .error{color:#943328}
 .error:empty{display:none}
 .toast{position:fixed;z-index:5;right:20px;bottom:20px;max-width:min(90vw,500px);padding:12px 16px;border-radius:6px;background:#162e3e;color:white;box-shadow:0 4px 18px #10304145}
@@ -116,6 +127,7 @@ dialog::backdrop{background:#122b3a99}
 .handout .item-sheet>figure .figure{max-height:182px}
 .handout figcaption{padding-top:4px;font-size:13px;color:#4b6575}
 .report-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.handout .report-optical .figure{max-height:420px}
 .report-placeholder>div{background:#f1f6f8;color:#456679;border:1px dashed var(--rule);padding:10px;font-size:14px}
 .handout td{white-space:pre-wrap}
 @media(max-width:760px){
@@ -145,6 +157,7 @@ dialog::backdrop{background:#122b3a99}
   .handout .figure{max-height:48mm}
   .handout .item-sheet>figure .figure{max-height:42mm}
   .report-gallery .figure{max-height:45mm}
+  .handout .report-optical .figure{max-height:78mm}
   .report-gallery{grid-template-columns:repeat(2,minmax(0,1fr));break-inside:avoid}
   .handout figcaption{font-size:9pt}
   .handout th,.handout td{font-size:9pt;padding:1.6mm 2mm;line-height:1.4}

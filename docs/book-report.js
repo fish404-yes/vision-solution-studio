@@ -25,6 +25,10 @@ const BookReport=(()=>{
       groups:[{title:"项目总览",blocks:overview},...p.items.map((t,i)=>{
         const prefix="视觉项 "+(i+1);
         const effectLabel="成像效果图（"+(t.effect?t.captureState:"待实拍验证")+"）";
+        const effect=image(effectLabel,t.effect,"待实拍验证",1620000);
+        const imaging=t.setup?.kind==="schematic"?
+          [{...image("安装示意图（参数生成）",t.setup,"",2808000),opticalSketch:true},effect]:
+          [{type:"gallery",blocks:[image("安装示意图",t.setup,"待补充安装示意图"),effect]}];
         return {
           title:t.name,number:i+1,meta:value(t.station,"工位待确定")+"　"+t.type,
           blocks:[
@@ -34,7 +38,7 @@ const BookReport=(()=>{
             image("产品标注图",t.target,"待补充产品标注图",1512000),
             heading("成像方案"),text(value(t.imaging,"待确定相机、光源和工件的位置关系")),
             ...(t.parameters.trim()?[text(t.parameters)]:[]),
-            {type:"gallery",blocks:[image("安装示意图",t.setup,"待补充安装示意图"),image(effectLabel,t.effect,"待实拍验证")]},
+            ...imaging,
             heading("硬件选型"),
             table(["设备","型号 / 规格","选型理由"],t.hardware.map(r=>[value(r.device,"设备"),value(r.spec,"待选型"),value(r.reason)])),
             heading("基础实施"),text(value(t.steps,"待确认拍摄及判定流程")),
@@ -46,6 +50,7 @@ const BookReport=(()=>{
     };
   }
   function blockHTML(b) {
+    if(b.opticalSketch)return '<div class="report-optical">'+Documents.htmlBlocks([b])+'</div>';
     if(b.type==="gallery") return '<div class="report-gallery">'+b.blocks.map(blockHTML).join("")+'</div>';
     if(b.type==="placeholder") return '<figure class="report-placeholder"><div>'+h(b.value)+'</div><figcaption>'+h(b.label)+'</figcaption></figure>';
     if(b.itemLinks?.length) return '<div class="table-wrap"><table><thead><tr>'+b.headers.map(label=>'<th scope="col">'+h(label)+'</th>').join("")+

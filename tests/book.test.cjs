@@ -6,10 +6,10 @@ const vm=require("node:vm");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const ctx=vm.createContext({structuredClone,crypto:globalThis.crypto,TextEncoder,Blob});
-for(const file of ["model.js","diagrams.js","documents.js","book-model.js","book-report.js"]){
+for(const file of ["model.js","diagrams.js","documents.js","optical-sketch.js","book-model.js","book-report.js"]){
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../docs",file),"utf8"),ctx,{filename:file});
 }
-const {B,R,S}=vm.runInContext("({B:Book,R:BookReport,S:Studio})",ctx);
+const {B,R,S,O}=vm.runInContext("({B:Book,R:BookReport,S:Studio,O:OpticalSketch})",ctx);
 const markImage={name:"marked.png",data:"data:image/png;base64,AA=="};
 function sample(){
   const p=B.project("装配产线");
@@ -37,6 +37,33 @@ test("复制视觉项后编辑相机、图片和附件不影响原项",()=>{
   assert.notEqual(source.id,copy.id);
   assert.equal(source.hardware[0].spec,"面阵相机 1");
   assert.equal(source.effect.name,"marked.png");
+});
+test("按每侧余量求目标视野，镜头规格齐全后按两轴判断覆盖",()=>{
+  const layout={...O.defaults,sensorWidth:8,sensorHeight:5.6};
+  const fields=new FormData();
+  for(const [key,value] of Object.entries(layout))if(value!==null)fields.set(key,String(value));
+  assert.equal(O.fromForm(fields).focal,null);
+  assert.equal(O.calculate(layout).estimate,null);
+  assert.equal(O.dims(O.calculate(layout).target),"100 × 70 mm");
+  assert.equal(O.calculate({...layout,focal:16}).covers,true);
+  const narrow=O.calculate({...layout,sensorWidth:6.4,sensorHeight:8,focal:16});
+  assert.equal(O.dims(narrow.estimate),"80 × 100 mm");
+  assert.equal(narrow.covers,false);
+  assert.equal(O.calculate({...layout,width:0}),null);
+  assert.equal(O.calculate({...layout,margin:-1}),null);
+});
+test("示意图及参数可独立复制和备份，客户版显示生成来源",()=>{
+  const p=sample(),t=p.items[0];
+  t.opticalLayout={...O.defaults,direction:"侧拍",light:"背光"};
+  t.setup={...markImage,kind:"schematic"};
+  const copy=B.copyItem(t);
+  copy.opticalLayout.width=75;
+  assert.equal(t.opticalLayout.width,80);
+  const data=JSON.parse(JSON.stringify(B.backup([p])));
+  assert.equal(B.validate(data),true);
+  assert.match(R.html(R.plan(p)),/report-optical.*安装示意图（参数生成）/);
+  data.projects[0].items[0].opticalLayout.light="未定义类型";
+  assert.equal(B.validate(data),false);
 });
 test("备份保存可编辑项目和工程附件，拒绝无效图像及重号",()=>{
   const p=sample(),data=B.backup([p]);

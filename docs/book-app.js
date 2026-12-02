@@ -46,7 +46,8 @@
   async function settle(){
     await Promise.all([...tasks]);await flush();
   }
-  function modal(title,body,action,submit){
+  function modal(title,body,action,submit,className=""){
+    dialog.className=className;
     dialog.innerHTML='<form id="edit-dialog"><header class="dialog-head"><h2 id="dialog-title">'+h(title)+'</h2><button id="close-dialog" type="button">关闭</button></header>'+
       '<div class="dialog-body stack">'+body+'<p id="error" class="error" role="status"></p></div>'+
       (submit?'<footer class="dialog-actions"><button id="confirm-dialog" class="primary" type="submit">'+h(action)+'</button></footer>':'')+'</form>';
@@ -77,7 +78,8 @@
   function media(key,title,asset,hint){
     const mediaLabel=asset?'<img alt="'+h(title)+'" src="'+h(asset.data)+'">':'<span>'+h(hint)+'</span>';
     return '<div class="media-field"><strong>'+h(title)+'</strong><label class="image-input">'+mediaLabel+'<span class="image-action">'+(asset?"更换图片":"选择图片")+'</span><input type="file" data-image="'+key+'" aria-label="'+h(title)+'" accept="image/jpeg,image/png,image/webp"></label>'+
-      (asset?'<div class="media-footer"><span>'+h(asset.name)+'</span><button type="button" class="text" data-clear-image="'+key+'">移除</button></div>':"")+'</div>';
+      (asset?'<div class="media-footer"><span>'+h(asset.name)+'</span><button type="button" class="text" data-clear-image="'+key+'">移除</button></div>':"")+
+      (key==="setup"?'<div class="actions"><button id="open-optical-sketch" type="button">'+(item().opticalLayout?"调整示意图参数":"参数生成示意图")+'</button></div>':"")+'</div>';
   }
   function paintLibrary(){
     p=null;itemId="";preview=null;status("");
@@ -142,6 +144,42 @@
       '<div class="actions"><a href="./lighting/" target="_blank" rel="noopener">打开打光记录</a></div>'+
       '<label class="field"><span>添加图片或 PDF</span><input id="appendix-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple></label>'+
       (t.files.length?'<ul class="files">'+t.files.map((f,i)=>'<li><button class="text" data-download="'+i+'">'+h(f.name)+'</button><button class="text" data-remove-file="'+i+'">移除</button></li>').join("")+'</ul>':"")+'</div></details>';
+  }
+  function opticalSketch(t){
+    const sketch=OpticalSketch;
+    const settings=t.opticalLayout||sketch.defaults;
+    const measure=(key,label,min=.01)=>'<label class="field"><span>'+label+'（mm）</span><input name="'+key+'" type="number" inputmode="decimal" min="'+min+'" max="100000" step="any" value="'+(settings[key]??"")+'"></label>';
+    modal("参数生成安装示意图",
+      '<p class="muted hint">填写检测区域和预计安装条件。'+(t.opticalLayout?"参数随当前视觉项保存。":"初始尺寸为示例，可直接调整。")+'</p>'+
+      '<div class="optical-fields">'+measure("width","检测区域宽")+measure("height","检测区域高")+measure("margin","每侧预留余量",0)+measure("distance","预计工作距离")+
+      select("direction","相机方向",settings.direction,sketch.directions)+select("light","光源布置",settings.light,sketch.lights)+'</div>'+
+      '<details class="optical-details"'+(settings.sensorWidth!==null||settings.sensorHeight!==null||settings.focal!==null?' open':'')+'><summary>镜头视野估算（选填）</summary>'+
+      '<div class="optical-fields optical-lens">'+measure("sensorWidth","有效靶面宽")+measure("sensorHeight","有效靶面高")+measure("focal","镜头焦距")+'</div>'+
+      '<p class="muted hint">三项齐全时按普通定焦镜头近似估算视野。</p></details>'+
+      '<div class="optical-view" tabindex="0" aria-label="安装示意图预览"><canvas id="optical-sketch" role="img" aria-label="相机、光源与检测区域的安装布局"></canvas></div>'+
+      '<p id="optical-summary" class="hint" role="status"></p>'+
+      (t.setup&&t.setup.kind!=="schematic"?'<p class="muted hint">应用后将替换当前安装图片。</p>':""),
+      "用作安装示意图",async form=>{
+        const next=sketch.fromForm(form);
+        if(!sketch.valid(next))throw new Error("请填写有效的检测区域、余量与工作距离。");
+        const canvas=el("optical-sketch");
+        sketch.render(canvas,next);
+        t.setup={name:"参数生成安装示意图.png",data:canvas.toDataURL("image/png"),kind:"schematic"};
+        t.opticalLayout=next;
+        autosave();await flush();renderEditor();
+      },"optical-dialog");
+    const form=el("edit-dialog"),summary=el("optical-summary"),button=el("confirm-dialog");
+    const refresh=()=>{
+      const next=sketch.fromForm(new FormData(form)),result=sketch.calculate(next);
+      button.disabled=!result;
+      sketch.render(el("optical-sketch"),next);
+      summary.classList.toggle("optical-warning",result?.covers===false);
+      summary.textContent=result?"目标视野 "+sketch.dims(result.target)+(result.estimate?"　·　估算视野 "+sketch.dims(result.estimate)+
+        (result.covers?"　·　估算覆盖目标":"　·　估算视野不足，请复核选型"):"　·　待填写镜头估算参数"):"请输入有效的检测区域、余量和预计工作距离。";
+    };
+    form.addEventListener("input",refresh);
+    dialog.addEventListener("close",()=>el("open-optical-sketch")?.focus(),{once:true});
+    refresh();
   }
   function newItem(){
     modal("添加视觉检测项",'<div class="stack">'+input("name","视觉项名称","","input","例：螺丝漏装检测")+input("station","设备 / 工位","","input","例：装配上料位")+select("type","检测类型",B.types[0],B.types)+'</div>',"添加",async form=>{
@@ -294,6 +332,7 @@
       }
       case "go-library":await home();break;
       case "add-item":case "first-item":await settle();newItem();break;
+      case "open-optical-sketch":await settle();opticalSketch(t);break;
       case "add-hardware":t.hardware.push(B.row(""));autosave();renderEditor();break;
       case "copy-item":{
         await settle();const copy=B.copyItem(t);

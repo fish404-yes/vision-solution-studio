@@ -32,6 +32,7 @@ const Book = (() => {
     const hardware=r=>r&&["device","spec","reason"].every(k=>string(r[k]));
     const checkItem=t=>t&&nonempty(t.id)&&nonempty(t.name)&&itemFields.every(k=>string(t[k]))&&types.includes(t.type)&&captureStates.includes(t.captureState)
       && imageKeys.every(k=>image(t[k]))&&Array.isArray(t.hardware)&&t.hardware.every(hardware)
+      && (t.opticalLayout===undefined||OpticalSketch.valid(t.opticalLayout))
       && Array.isArray(t.files)&&t.files.every(f=>media(f,[imageType,fileType]));
     return data?.format===format&&data.version===1&&Array.isArray(data.projects)&&unique(data.projects.map(p=>p?.id))
       && data.projects.every(p=>p&&nonempty(p.id)&&nonempty(p.title)&&["customer","goal","created","updated"].every(k=>string(p[k]))
