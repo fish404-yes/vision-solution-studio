@@ -151,13 +151,13 @@
     const measure=(key,label,min=.01)=>'<label class="field"><span>'+label+'（mm）</span><input name="'+key+'" type="number" inputmode="decimal" min="'+min+'" max="100000" step="any" value="'+(settings[key]??"")+'"></label>';
     modal("参数生成安装示意图",
       '<p class="muted hint">填写检测区域和预计安装条件。'+(t.opticalLayout?"参数随当前视觉项保存。":"初始尺寸为示例，可直接调整。")+'</p>'+
-      '<div class="optical-fields">'+measure("width","检测区域宽")+measure("height","检测区域高")+measure("margin","每侧预留余量",0)+measure("distance","预计工作距离")+
+      '<div class="optical-workspace"><div class="stack optical-panel"><div class="optical-fields">'+measure("width","检测区域宽")+measure("height","检测区域高")+measure("margin","每侧预留余量",0)+measure("distance","预计工作距离")+
       select("direction","相机方向",settings.direction,sketch.directions)+select("light","光源布置",settings.light,sketch.lights)+'</div>'+
       '<details class="optical-details"'+(settings.sensorWidth!==null||settings.sensorHeight!==null||settings.focal!==null?' open':'')+'><summary>镜头视野估算（选填）</summary>'+
       '<div class="optical-fields optical-lens">'+measure("sensorWidth","有效靶面宽")+measure("sensorHeight","有效靶面高")+measure("focal","镜头焦距")+'</div>'+
-      '<p class="muted hint">三项齐全时按普通定焦镜头近似估算视野。</p></details>'+
-      '<div class="optical-view" tabindex="0" aria-label="安装示意图预览"><canvas id="optical-sketch" role="img" aria-label="相机、光源与检测区域的安装布局"></canvas></div>'+
-      '<p id="optical-summary" class="hint" role="status"></p>'+
+      '<p class="muted hint">三项齐全时按普通定焦镜头近似估算视野。</p></details></div>'+
+      '<div class="stack optical-panel"><div class="optical-view" tabindex="0" aria-label="安装示意图预览"><canvas id="optical-sketch" role="img" aria-label="相机、光源与检测区域的安装布局"></canvas></div>'+
+      '<p id="optical-summary" class="hint" role="status"></p></div></div>'+
       (t.setup&&t.setup.kind!=="schematic"?'<p class="muted hint">应用后将替换当前安装图片。</p>':""),
       "用作安装示意图",async form=>{
         const next=sketch.fromForm(form);

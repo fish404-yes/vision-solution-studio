@@ -99,14 +99,21 @@ dialog::backdrop{background:#122b3a99}
 dialog.optical-dialog{width:min(96vw,1010px);max-height:94vh;overflow:hidden}
 .optical-dialog form{display:flex;flex-direction:column;max-height:calc(94vh - 2px)}
 .optical-dialog .dialog-head,.optical-dialog .dialog-actions{flex:none}
-.optical-dialog .dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.optical-dialog .dialog-body{display:block;min-height:0;overflow:auto;overscroll-behavior:contain}
+.optical-dialog .dialog-body>p{margin:8px 0}
+.optical-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.optical-panel{min-width:0;align-content:start}
 .optical-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:10px}
 .optical-details{border:1px solid var(--rule);border-radius:5px;padding:9px 11px}
 .optical-details summary{cursor:pointer;font-weight:620;color:var(--teal)}
 .optical-lens{margin:10px 0 6px}
 .optical-view{overflow:auto;border:1px solid var(--rule);border-radius:5px;background:#fff}
-.optical-view canvas{display:block;width:100%;min-width:570px;max-width:880px;height:auto;margin:auto}
+.optical-view canvas{display:block;width:100%;min-width:465px;height:auto}
 .optical-warning{color:#915121;font-weight:650}
+@media(min-width:810px){
+  .optical-workspace{grid-template-columns:286px minmax(0,1fr)}
+  .optical-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .error{color:#943328}
 .error:empty{display:none}
 .toast{position:fixed;z-index:5;right:20px;bottom:20px;max-width:min(90vw,500px);padding:12px 16px;border-radius:6px;background:#162e3e;color:white;box-shadow:0 4px 18px #10304145}
