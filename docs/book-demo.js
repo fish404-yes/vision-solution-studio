@@ -51,25 +51,62 @@ const BookDemo = (() => {
     font(c,size,weight);c.fillStyle=color;c.fillText(text,x,y);
   }
   function overview() {
-    return canvasImage("模拟工位总览",1100,270,c=>{
-      c.fillStyle="#edf3f6";c.fillRect(0,0,1100,270);
-      label(c,"装配线视觉工位布局",42,54,31,"#17394d",700);
-      label(c,"模拟布局，实际安装以机械图为准",42,87,20,"#527083");
-      c.strokeStyle="#8aa5b4";c.lineWidth=4;c.beginPath();c.moveTo(63,206);c.lineTo(1032,206);c.stroke();
-      names.forEach((name,i)=>{
-        const x=42+i*353;
-        box(c,x,111,308,110,i===2?"#dceff0":"#fff","#c2d5df");
-        label(c,stations[i],x+19,145,21,"#0a6a6b",700);
-        label(c,name,x+19,188,25,"#19384b",700);
-      });
+    return canvasImage("模拟工位总览",1400,565,c=>{
+      c.fillStyle="#102c40";c.fillRect(0,0,1400,565);
+      c.strokeStyle="#22495b";c.lineWidth=1;
+      for(let x=0;x<1400;x+=32){c.beginPath();c.moveTo(x,0);c.lineTo(x,565);c.stroke();}
+      for(let y=0;y<565;y+=32){c.beginPath();c.moveTo(0,y);c.lineTo(1400,y);c.stroke();}
+      label(c,"装配线视觉工位",42,56,32,"#f4fbff",700);
+      label(c,"模拟布局 · 俯视示意",43,89,20,"#b2cad3");
+      label(c,"工件流向",1238,130,23,"#9be2df",700);
+      c.strokeStyle="#75cbc8";c.lineWidth=2;c.beginPath();c.moveTo(45,147);c.lineTo(1342,147);
+      c.lineTo(1328,140);c.moveTo(1342,147);c.lineTo(1328,154);c.stroke();
+      box(c,44,205,1312,121,"#1c4154","#4f7888");
+      c.strokeStyle="#3a6274";c.lineWidth=3;
+      for(let x=66;x<1347;x+=33){c.beginPath();c.moveTo(x,222);c.lineTo(x,310);c.stroke();}
+      for(const [i,x] of [247,700,1153].entries()){
+        c.fillStyle="#56879a";c.fillRect(x-13,173,26,36);
+        box(c,x-72,215,144,101,"#cbdadd","#edf5f4");
+        c.strokeStyle="#0a797f";c.lineWidth=3;c.strokeRect(x-59,226,118,78);
+        if(i===0){
+          for(const [dx,dy] of [[-41,-25],[41,-25],[-41,25],[41,25]]){
+            c.beginPath();c.arc(x+dx,266+dy,9,0,Math.PI*2);c.fillStyle="#214c5e";c.fill();
+            c.strokeStyle="#d6e8ee";c.lineWidth=2;c.beginPath();c.moveTo(x+dx-4,266+dy);c.lineTo(x+dx+4,266+dy);c.stroke();
+          }
+        }else if(i===1){
+          c.strokeStyle="#89a9b3";c.lineWidth=2;
+          for(let y=236;y<303;y+=7){c.beginPath();c.moveTo(x-50,y);c.lineTo(x+49,y);c.stroke();}
+          c.strokeStyle="#865022";c.lineWidth=4;c.beginPath();c.moveTo(x-27,283);c.lineTo(x+35,246);c.stroke();
+        }else{
+          c.strokeStyle="#00717c";c.lineWidth=2;c.beginPath();c.moveTo(x-38,271);c.lineTo(x+38,255);c.stroke();
+          for(const [dx,y] of [[-38,271],[38,255]]){
+            c.beginPath();c.arc(x+dx,y,9,0,Math.PI*2);c.fillStyle="#234d60";c.fill();
+            c.beginPath();c.arc(x+dx,y,3,0,Math.PI*2);c.fillStyle="#fff";c.fill();
+          }
+        }
+        c.strokeStyle="#75cbc8";c.lineWidth=2;c.beginPath();c.moveTo(x,326);c.lineTo(x,365);c.stroke();
+        c.beginPath();c.arc(x,365,4,0,Math.PI*2);c.fillStyle="#9be2df";c.fill();
+        label(c,stations[i],x-137,416,26,"#a8e8e4",700);
+        label(c,names[i],x-137,456,32,"#f5fbff",700);
+      }
+      label(c,"实际安装位置、相机视野与设备尺寸以项目确认资料为准",43,529,20,"#b2cad3");
     });
+  }
+  function alignmentShots(item) {
+    if(item.type!==Book.types[3]||item.imaging.trim()!==data[2].imaging||item.steps.trim()!==data[2].steps)return null;
+    return [
+      {station:"抓取位",camera:"随动上相机",frames:[[1,2]],capture:"1 张图 · 工件双 Mark",use:"确定抓取前工件位姿"},
+      {station:"下相机检测位",camera:"机架固定下相机",frames:[[1,2]],capture:"1 张图 · 工件双 Mark",use:"测量工件夹持偏差"},
+      {station:"贴合位",camera:"随动上相机",frames:[[1],[2]],capture:"2 张图 · 各取 1 个托盘 Mark",use:"合成托盘位姿，计算补偿"}
+    ];
   }
   function image(index,effect=false) {
     return canvasImage(effect?"模拟成像图":"模拟产品标注图",720,370,c=>{
+      const angle=index===2?(effect?.14:0):-.06;
       const bg=c.createRadialGradient(354,177,20,357,178,430);
       bg.addColorStop(0,"#40505a");bg.addColorStop(1,"#14222d");
       c.fillStyle=bg;c.fillRect(0,0,720,370);
-      c.save();c.translate(360,174);c.rotate(index===2?.045:-.06);
+      c.save();c.translate(360,174);c.rotate(angle);
       c.shadowColor="#0d151d";c.shadowBlur=22;c.shadowOffsetY=8;
       const plate=c.createLinearGradient(-234,-100,234,100);
       plate.addColorStop(0,"#788893");plate.addColorStop(.45,index===1?"#a0a6af":"#d6dfe1");plate.addColorStop(1,"#6c7d88");
@@ -98,11 +135,38 @@ const BookDemo = (() => {
         }
       }
       c.restore();
-      c.lineWidth=3;c.strokeStyle="#61e6b0";
-      const frame=index===0?[488,83,64,58]:index===1?[277,125,192,120]:[173,141,371,67];
-      c.strokeRect(...frame);
-      label(c,index===0?(effect?"示例漏装":"检测位置"):index===1?"划痕区域":"双 Mark",frame[0],frame[1]-9,19,"#a5ffd7",700);
-      label(c,"模拟示意",20,346,19,"#d6e9ef");
+      const cyan="#8cece0",amber="#ffbe71";
+      c.lineWidth=3;c.strokeStyle=cyan;
+      if(index===0){
+        for(const [x,y,missing] of [[-158,-64,false],[158,-64,effect],[-158,64,false],[158,64,false]]){
+          const px=360+x*Math.cos(angle)-y*Math.sin(angle);
+          const py=174+x*Math.sin(angle)+y*Math.cos(angle);
+          c.beginPath();c.arc(px,py,25,0,Math.PI*2);c.strokeStyle=missing?amber:cyan;c.stroke();
+          if(missing){
+            c.beginPath();c.moveTo(px+23,py-13);c.lineTo(px+50,py-34);c.lineTo(px+96,py-34);c.stroke();
+            label(c,"漏装",px+55,py-42,21,amber,700);
+          }
+        }
+        label(c,effect?"NG · 单点漏装":"OK · 四点满装",22,38,25,effect?amber:cyan,700);
+      }else if(index===1){
+        if(effect){
+          c.drawImage(c.canvas,302,151,145,98,518,67,184,124);
+          c.strokeRect(518,67,184,124);
+          c.beginPath();c.moveTo(448,151);c.lineTo(518,89);c.stroke();
+          label(c,"缺陷局部",522,57,21,cyan,700);
+        }
+        c.strokeRect(277,123,181,120);
+        label(c,effect?"低角度照明示意":"工件表面与检测区域",22,38,24,cyan,700);
+      }else{
+        c.save();c.translate(360,174);c.rotate(angle);
+        c.setLineDash([8,5]);c.beginPath();c.moveTo(-126,0);c.lineTo(124,0);c.stroke();c.setLineDash([]);
+        for(const x of [-148,146]){
+          c.beginPath();c.arc(x,0,22,0,Math.PI*2);c.stroke();
+        }
+        c.restore();
+        label(c,effect?"双 Mark 连线 · 取像示意":"工件基准 · 双 Mark 位置",22,38,24,cyan,700);
+      }
+      label(c,"模拟示意",20,346,20,"#d6e9ef");
     });
   }
   function installation(index) {
@@ -155,5 +219,5 @@ const BookDemo = (() => {
     });
     return p;
   }
-  return {create};
+  return {create,alignmentShots};
 })();

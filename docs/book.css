@@ -158,22 +158,67 @@ dialog.overview-dialog{width:min(96vw,1200px);max-height:94vh;overflow:hidden}
 .preview-bar nav{display:flex;flex-wrap:wrap;gap:10px;font-size:14px}
 .preview-bar a{text-decoration:none}
 .preview-bar a:hover{text-decoration:underline}
-.handout{max-width:1040px;margin:18px auto 42px}
-.summary-sheet,.item-sheet{background:white;border:1px solid var(--rule);border-radius:5px;padding:clamp(17px,4.1vw,50px);margin:14px 10px;scroll-margin-top:120px}
-.handout-cover{border-top:5px solid #1d4c61;border-bottom:1px solid var(--rule);padding:24px 0 15px;margin-bottom:18px}
+.handout{max-width:1040px;margin:18px auto 42px;color:#142e42;--report-ink:#142e42;--report-cyan:#00717c;--report-line:#cbdce3;--report-fog:#eff6f7;--report-ochre:#8a450e}
+.summary-sheet,.item-sheet{background:white;border:1px solid var(--rule);padding:clamp(17px,4.1vw,50px);margin:14px 10px;scroll-margin-top:120px}
+.handout-cover,.report-item-heading{border-top:5px solid var(--report-cyan);padding:20px 0 14px}
+.handout-cover h1{font-size:clamp(32px,5vw,59px);color:var(--report-ink)}
 .handout-cover p{margin-top:8px;color:var(--muted)}
-.handout h2{font-size:clamp(24px,3vw,31px);padding-bottom:7px;border-bottom:1px solid var(--rule)}
-.handout h3{margin:16px 0 6px;color:#214b5f}
-.handout section>p{margin:3px 0 5px;white-space:pre-wrap}
-.handout figure{margin:10px 0}
-.handout .figure{display:block;width:100%;max-height:260px;object-fit:contain;background:#f2f6f8;border-radius:3px}
-.handout .item-sheet>figure .figure{max-height:182px}
-.handout figcaption{padding-top:4px;font-size:13px;color:#4b6575}
-.report-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.handout .report-optical .figure{max-height:420px}
-.handout .report-overview-canvas .figure{max-height:365px}
-.report-placeholder>div{background:#f1f6f8;color:#456679;border:1px dashed var(--rule);padding:10px;font-size:14px}
-.handout td{white-space:pre-wrap}
+.handout .eyebrow{color:var(--report-cyan)}
+.report-item-heading{padding:13px 0 11px;border-top-width:3px;border-bottom:1px solid var(--report-line)}
+.report-item-heading h2{font-size:clamp(25px,3.7vw,42px)}
+.handout h3,.handout h4{color:var(--report-ink)}
+.handout h4{margin:0;font-size:17px;overflow-wrap:anywhere}
+.handout p,.handout dd,.report-index li{white-space:pre-wrap;overflow-wrap:anywhere}
+.report-brief{border-top:1px solid var(--report-line);padding:13px 0 16px}
+.report-brief h3,.report-purpose h3{margin-bottom:5px}
+.report-overview-art figure{background:var(--report-fog);border-bottom:2px solid var(--report-cyan)}
+.handout .figure{display:block;width:100%;height:auto;max-height:280px;object-fit:contain;background:var(--report-fog)}
+.report-overview-art .figure{max-height:405px}
+.handout figcaption{padding:5px 0 0;font-size:13px;color:#425e71;overflow-wrap:anywhere}
+.report-overview-art figcaption{padding:7px 11px}
+.report-section{margin-top:15px}
+.report-section-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;border-top:1px solid var(--report-line);padding:7px 0 6px}
+.report-section-head h3{padding-left:9px;border-left:3px solid var(--report-cyan)}
+.report-section-head span{color:var(--muted);font-size:13px}
+.report-index,.report-shots,.report-process{list-style:none;padding:0;margin:0}
+.report-index li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,2.35fr);gap:13px;padding:10px 0;border-bottom:1px solid var(--report-line)}
+.report-index-station{color:var(--muted)}
+.report-index a{font-weight:700}
+.is-pending{color:var(--report-ochre)}
+.report-purpose{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:15px;padding-top:10px;align-items:start}
+.report-criteria,.report-implementation{margin:0}
+.report-criteria{background:var(--report-fog);border-left:2px solid var(--report-cyan);padding:7px 10px}
+.handout dt{font-weight:700;color:var(--report-ink)}
+.handout dd{margin:0;line-height:1.45}
+.report-criteria dd{margin-top:2px}
+.report-evidence,.report-imaging{display:grid;gap:10px;align-items:start}
+.report-evidence-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.report-imaging-figure:not(.report-imaging-optical){grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)}
+.report-imaging-optical .figure{max-height:390px}
+.report-imaging-notes p+p{margin-top:5px}
+.report-optical-readout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+.report-optical-readout p+p{margin-top:0}
+.report-optical-readout+p{margin-top:5px}
+.report-missing{padding:4px 0;color:var(--report-ochre)}
+.report-shots,.report-process{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.report-shots li,.report-process li{padding:8px 10px;border-top:2px solid var(--report-cyan);background:var(--report-fog);overflow-wrap:anywhere}
+.report-shot-camera{color:var(--muted);font-size:13px}
+.report-shot-diagram{display:flex;gap:5px;align-items:stretch;margin:7px 0}
+.report-shot-frame{display:flex;flex:1;align-items:center;justify-content:space-evenly;gap:3px;position:relative;padding:5px 3px;background:#e1eff0;border:1px dashed #47878b}
+.report-shot-frame:has(.report-shot-mark:nth-child(2))::before{content:"";position:absolute;width:52%;border-top:1px solid #458488}
+.report-shot-mark{position:relative;display:grid;place-items:center;width:18px;height:18px;border:2px solid #00808b;border-radius:50%;font-size:11px;font-weight:750;color:#005e65;background:white}
+.report-shots li>strong{display:block;color:var(--report-cyan);margin-bottom:2px}
+.report-hardware th,.report-hardware td{border:0;border-bottom:1px solid var(--report-line)}
+.report-hardware th:first-child{width:19%}
+.report-hardware th:nth-child(2){width:35%}
+.report-hardware td:first-child{font-weight:700}
+.report-hardware td{white-space:pre-wrap}
+.report-implementation>div{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;margin-bottom:4px}
+@media screen and (max-width:650px){
+  .report-purpose,.report-imaging-figure:not(.report-imaging-optical),.report-optical-readout,.report-shots,.report-process{grid-template-columns:1fr}
+  .report-index li{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 9px}
+  .report-index-criteria{grid-column:1/-1}
+}
 @media(max-width:760px){
   .top{flex-wrap:wrap}
   .top-actions .muted{display:none}
@@ -191,36 +236,61 @@ dialog.overview-dialog{width:min(96vw,1200px);max-height:94vh;overflow:hidden}
   .overview-workspace{grid-template-columns:minmax(0,1fr)}
   .item-sheet,.summary-sheet{scroll-margin-top:155px}
 }
-@media(max-width:430px){.media-pair,.report-gallery{grid-template-columns:1fr}}
-/* Reserve a short footer for the page number; the handout supplies the remaining print margin. */
+@media(max-width:430px){.media-pair{grid-template-columns:1fr}}
 @page{
   size:A4;
-  margin:14mm 14mm 6mm;
-  @bottom-right{content:counter(page) "/" counter(pages);font:9pt sans-serif;vertical-align:top}
+  margin:14mm 14mm 13mm;
+  @top-left{content:"视觉方案册";font:8pt "Microsoft YaHei",sans-serif;color:#36596c}
+  @top-center{content:""}
+  @top-right{content:"项目总览";font:8pt "Microsoft YaHei",sans-serif;color:#36596c}
+  @bottom-left{content:"工业视觉技术方案";font:8pt "Microsoft YaHei",sans-serif;color:#36596c}
+  @bottom-center{content:""}
+  @bottom-right{content:counter(page) " / " counter(pages);font:8pt sans-serif;color:#36596c}
 }
 @media print{
   :root,body{background:white}
   body.preview-active .top,body.preview-active .preview-bar,body.preview-active dialog,body.preview-active .toast{display:none!important}
   .preview,.handout{max-width:none;margin:0}
-  .handout{padding-bottom:10mm;box-decoration-break:clone}
+  .handout{font-size:9.5pt;line-height:1.42;print-color-adjust:exact}
   .summary-sheet,.item-sheet{border:0;border-radius:0;margin:0;padding:0}
   .item-sheet{break-before:page}
-  .handout-cover{padding:6mm 0 3mm;margin-bottom:3mm;print-color-adjust:exact}
-  .handout h1{font-size:24pt}
-  .handout h2{font-size:19pt}
-  .handout h3{font-size:12pt;margin:3mm 0 1.5mm;break-after:avoid}
-  .handout p{font-size:10pt;line-height:1.42}
-  .handout figure{margin:2mm 0;break-inside:avoid}
-  .handout .figure{max-height:48mm}
-  .handout .item-sheet>figure .figure{max-height:42mm}
-  .report-gallery .figure{max-height:45mm}
-  .handout .report-optical .figure{max-height:78mm}
-  .handout .report-overview-canvas .figure{max-height:76mm}
-  .report-gallery{grid-template-columns:repeat(2,minmax(0,1fr));break-inside:avoid}
-  .handout figcaption{font-size:9pt}
-  .handout th,.handout td{font-size:9pt;padding:1.6mm 2mm;line-height:1.4}
+  .handout-cover{padding:8mm 0 5mm;border-top-width:2mm}
+  .handout-cover h1{font-size:34pt}
+  .handout-cover p{margin-top:2mm}
+  .handout .eyebrow{font-size:9pt;margin:0 0 2mm}
+  .report-item-heading{padding:3mm 0 2.5mm;border-top-width:1mm;break-inside:avoid}
+  .handout h2{font-size:23pt}
+  .handout h3{font-size:11pt;break-after:avoid}
+  .handout h4{font-size:10.5pt}
+  .handout p,.handout dd{line-height:1.4;orphans:2;widows:2}
+  .report-brief{padding:3.5mm 0 5mm}
+  .report-overview-art .figure{max-height:104mm}
+  .report-overview-canvas .figure{max-height:82mm}
+  .report-overview-art figcaption{padding:1.5mm 2mm}
+  .report-section{margin-top:3mm}
+  .report-section-head{padding:1.8mm 0 1.3mm;break-after:avoid}
+  .report-section-head span,.report-shot-camera{font-size:8.5pt}
+  .report-index li{gap:3mm;padding:2.5mm 0;break-inside:avoid}
+  .report-purpose{gap:4mm;padding-top:2.5mm}
+  .report-criteria{padding:1.5mm 2mm}
+  .report-evidence,.report-imaging{gap:2.4mm}
+  .handout figure,.report-evidence-pair,.report-shots{break-inside:avoid}
+  .report-evidence .figure{max-height:41mm}
+  .report-imaging .figure{max-height:40mm}
+  .report-imaging-optical .figure{max-height:64mm}
+  .report-imaging-notes p+p{margin-top:1mm}
+  .report-optical-readout{gap:0.6mm 3mm}
+  .report-optical-readout p+p{margin-top:0}
+  .handout figcaption{font-size:8.5pt;padding-top:1mm}
+  .report-shots,.report-process{gap:2mm}
+  .report-shots li,.report-process li{padding:1.5mm 2mm;break-inside:avoid}
+  .report-shot-diagram{margin:1.4mm 0}
+  .report-shot-frame{padding:0.7mm}
+  .report-shot-mark{width:4.3mm;height:4.3mm;font-size:7pt}
+  .handout th,.handout td{font-size:9pt;padding:1.4mm 2mm;line-height:1.35}
   .handout .table-wrap{overflow:visible}
-  .handout thead{display:table-header-group;print-color-adjust:exact}
+  .handout thead{display:table-header-group}
   .handout tr{break-inside:avoid}
-  .handout section>h3+figure{break-before:avoid}
+  .report-implementation{break-inside:avoid}
+  .report-implementation>div{gap:2mm;margin-bottom:0.9mm}
 }

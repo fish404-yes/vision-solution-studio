@@ -6,7 +6,7 @@ const vm=require("node:vm");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const ctx=vm.createContext({structuredClone,crypto:globalThis.crypto,TextEncoder,Blob});
-for(const file of ["model.js","diagrams.js","documents.js","optical-sketch.js","overview-canvas.js","book-model.js","book-report.js"]){
+for(const file of ["model.js","diagrams.js","documents.js","optical-sketch.js","overview-canvas.js","book-model.js","book-demo.js","book-report.js"]){
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../docs",file),"utf8"),ctx,{filename:file});
 }
 const {B,R,S,O,C}=vm.runInContext("({B:Book,R:BookReport,S:Studio,O:OpticalSketch,C:OverviewCanvas})",ctx);
@@ -150,6 +150,28 @@ test("客户预览只呈现四块正文，区分实拍和待验证位置",()=>{
     assert.ok(html.includes(title));
   }
   for(const hidden of ["PLC","通讯时序",p.items[1].appendix])assert.ok(!html.includes(hidden));
+});
+test("编辑后的对位流程只显示项目自己的步骤，缺图以短说明呈现",()=>{
+  const p=B.project("装配线");p.demo=true;
+  const t=B.item("单相机定位",B.types[3]);
+  t.station="取像位";
+  t.imaging="抓取位置取单点";
+  t.steps="拍摄工件 → 返回坐标";
+  p.items.push(t);
+  const html=R.html(R.plan(p));
+  assert.match(html,/<ol class="report-process"><li>拍摄工件<\/li><li>返回坐标<\/li>/);
+  assert.match(html,/report-missing"><strong>产品标注图<\/strong>/);
+  assert.doesNotMatch(html,/三工位取像|托盘 Mark|<img /);
+});
+test("导出续页使用工位名称，工位文字在打印样式中安全引用",()=>{
+  const p=B.project("装配线");
+  const t=B.item("定位");
+  t.station='台位"</style>';
+  p.items.push(t);
+  const html=R.html(R.plan(p));
+  assert.match(html,/page:vision-station-1/);
+  assert.match(html,/content:"台位\\22 \\3c \/style> · 定位"/);
+  assert.equal(html.match(/<\/style>/g).length,1);
 });
 test("可将已有方案复制为新版，不修改旧方案和已有关联",()=>{
   const old=S.demo();
