@@ -171,11 +171,17 @@ dialog.optical-dialog{width:min(96vw,1010px);max-height:94vh;overflow:hidden}
   .item-sheet,.summary-sheet{scroll-margin-top:155px}
 }
 @media(max-width:430px){.media-pair,.report-gallery{grid-template-columns:1fr}}
-@page{size:A4;margin:14mm 14mm 16mm}
+/* Reserve a short footer for the page number; the handout supplies the remaining print margin. */
+@page{
+  size:A4;
+  margin:14mm 14mm 6mm;
+  @bottom-right{content:counter(page) "/" counter(pages);font:9pt sans-serif;vertical-align:top}
+}
 @media print{
   :root,body{background:white}
   body.preview-active .top,body.preview-active .preview-bar,body.preview-active dialog,body.preview-active .toast{display:none!important}
   .preview,.handout{max-width:none;margin:0}
+  .handout{padding-bottom:10mm;box-decoration-break:clone}
   .summary-sheet,.item-sheet{border:0;border-radius:0;margin:0;padding:0}
   .item-sheet{break-before:page}
   .handout-cover{padding:6mm 0 3mm;margin-bottom:3mm;print-color-adjust:exact}
