@@ -118,23 +118,54 @@
       p.items.map(x=>tab(x.name,x.id)).join("")+'</nav></aside><article id="editor-fields" class="sheet-editor">'+(t?itemHTML(t,appendix):overviewHTML())+'</article></div></section>';
     if(refocus)el(refocus)?.focus();
   }
+  function stationTable(){
+    if(!p.items.length)return '<p class="muted">先添加一个视觉项，工位和方案可以稍后补齐。</p><button class="primary" id="first-item">添加第一个视觉项</button>';
+    const stations=new Map();
+    for(const t of p.items){
+      const station=t.station.trim();
+      if(!stations.has(station))stations.set(station,[]);
+      stations.get(station).push(t);
+    }
+    const groups=Array.from(stations,([station,items])=>{
+      const rows=items.map(t=>{
+        const purpose=t.goal.trim()||t.criteria.trim()||t.type;
+        const hardware=t.hardware.filter(r=>r.spec.trim()).map(r=>r.spec.trim()).join(" · ");
+        const plan=B.linkedOptics(t)?.summary||t.imaging.trim()||hardware;
+        const next=t.nextStep.trim();
+        return '<tr class="station-item"><th scope="row"><button type="button" class="text station-entry" data-item="'+h(t.id)+'">'+h(t.name)+'</button>'+
+          '<p class="muted station-detail">'+h(purpose)+'</p></th>'+
+          '<td><span class="station-label" aria-hidden="true">当前方案</span><p class="station-plan'+(plan?'':' muted')+'">'+h(plan||"待拟定")+'</p></td>'+
+          '<td><span class="station-label" aria-hidden="true">下一步</span><p'+(next?'':' class="muted"')+'>'+h(next||"尚未填写")+'</p></td></tr>';
+      }).join("");
+      return '<tbody><tr class="station-heading"><th colspan="3" scope="rowgroup">'+h(station||"待定工位")+'</th></tr>'+rows+'</tbody>';
+    }).join("");
+    return '<table class="station-table" aria-label="工位总览"><thead><tr><th scope="col">视觉检测项</th><th scope="col">当前方案</th><th scope="col">下一步</th></tr></thead>'+groups+'</table>';
+  }
   function overviewHTML(){
-    const matrix=p.items.map(t=>'<tr><td>'+h(t.station||"待确定")+'</td><td><button class="text" data-item="'+h(t.id)+'">'+h(t.name)+'</button></td><td>'+h(t.type)+'</td><td>'+h(t.criteria||"待确认")+'</td></tr>').join("");
-    return panel("项目总览",'<div class="grid">'+input("title","项目名称",p.title)+input("customer","客户",p.customer)+'</div>'+
+    return panel("工位总览",stationTable())+
+      panel("项目信息",'<div class="grid">'+input("title","项目名称",p.title)+input("customer","客户",p.customer)+'</div>'+
       input("goal","项目目标",p.goal,"textarea","这条产线或设备需要完成哪些视觉任务？")+
-      media("overview","设备或工位总览",p.overview,"选用产线布局图或标明视觉工位的设备图"))+
-      panel("视觉检测项清单",matrix?'<div class="table-wrap"><table><thead><tr><th>设备 / 工位</th><th>视觉检测项</th><th>类型</th><th>关键要求</th></tr></thead><tbody>'+matrix+'</tbody></table></div>':'<p class="muted">添加视觉项后，这里会按工位列出对应方案。</p><button class="primary" id="first-item">添加第一个视觉项</button>');
+      media("overview","设备或工位总览图",p.overview,"选用产线布局图或标明视觉工位的设备图"));
   }
   function itemHTML(t,appendix){
+    const optics=B.linkedOptics(t);
+    const manualImaging='<div class="grid">'+input("imaging","安装与打光说明",t.imaging,"textarea","相机从哪里拍，光怎么打？")+
+      input("parameters","视野、工作距离等关键参数",t.parameters,"textarea","只填与此视觉项相关的参数")+'</div>';
+    const imaging=optics?
+      '<div class="linked-optics"><strong>随安装示意图同步</strong><p id="linked-optical-text">'+h(optics.text)+'</p></div>'+
+      '<details class="manual-imaging"'+(t.includeImagingNotes?' open':'')+'><summary>手填成像说明</summary><div class="stack appendix-content">'+manualImaging+
+      '<label class="include-imaging"><input type="checkbox" name="includeImagingNotes"'+(t.includeImagingNotes?' checked':'')+'>作为补充说明写入客户方案</label></div></details>':
+      manualImaging;
     const cols=[["device","设备"],["spec","型号 / 规格"],["reason","选型理由"]];
     const hardware='<div class="table-wrap"><table class="entry-table"><thead><tr>'+cols.map(([,label])=>'<th>'+label+'</th>').join("")+'<th>操作</th></tr></thead><tbody>'+
       t.hardware.map((r,i)=>'<tr>'+cols.map(([key,label])=>'<td><textarea rows="2" data-row="'+i+'" data-column="'+key+'" aria-label="'+label+" "+(i+1)+'">'+h(r[key])+'</textarea></td>').join("")+'<td><button class="text" data-remove-row="'+i+'" aria-label="移除第 '+(i+1)+' 行">移除</button></td></tr>').join("")+'</tbody></table></div><button class="text" id="add-hardware">添加设备行</button>';
     return '<div class="editor-title"><h2>'+h(t.name)+'</h2><div class="actions"><button id="copy-item">复制此项</button><button class="text danger" id="remove-item">删除视觉项</button></div></div>'+
+      '<div class="item-next">'+input("nextStep","下一步（内部）",t.nextStep,"input","例：等客户提供缺陷样件，再安排试拍")+'</div>'+
       panel("检测目标",'<div class="grid">'+input("name","视觉项名称",t.name)+input("station","设备 / 工位",t.station)+select("type","检测类型",t.type,B.types)+'</div>'+
       '<div class="grid">'+input("goal","检测对象和判定范围",t.goal,"textarea","例：检查盖板四处螺丝是否漏装")+input("criteria","关键指标",t.criteria,"textarea","例：任一螺丝缺失即判 NG")+'</div>'+
       media("target","产品标注图",t.target,"用图片圈出被检测部位"))+
       panel("成像方案",'<div class="grid media-pair">'+media("setup","安装示意图",t.setup,"标出相机、光源与工件位置")+media("effect","成像效果图",t.effect,"可用实拍图展示关键特征")+'</div>'+
-      '<div class="grid">'+input("imaging","安装与打光说明",t.imaging,"textarea","相机从哪里拍，光怎么打？")+input("parameters","视野、工作距离等关键参数",t.parameters,"textarea","只填与此视觉项相关的参数")+'</div>'+
+      imaging+
       select("captureState","成像图来源",t.captureState,B.captureStates)+(t.effect?'':'<p class="muted hint">成像效果待实拍验证。</p>'))+
       panel("硬件选型",hardware)+
       panel("基础实施",input("steps","实施流程",t.steps,"input","工件到位 → 拍照 → 判定 → 输出结果")+
@@ -153,12 +184,13 @@
       '<p class="muted hint">填写检测区域和预计安装条件。'+(t.opticalLayout?"参数随当前视觉项保存。":"初始尺寸为示例，可直接调整。")+'</p>'+
       '<div class="optical-workspace"><div class="stack optical-panel"><div class="optical-fields">'+measure("width","检测区域宽")+measure("height","检测区域高")+measure("margin","每侧预留余量",0)+measure("distance","预计工作距离")+
       select("direction","相机方向",settings.direction,sketch.directions)+select("light","光源布置",settings.light,sketch.lights)+'</div>'+
+      select("basis","尺寸与工作距离",settings.basis??sketch.defaults.basis,sketch.bases)+
       '<details class="optical-details"'+(settings.sensorWidth!==null||settings.sensorHeight!==null||settings.focal!==null?' open':'')+'><summary>镜头视野估算（选填）</summary>'+
       '<div class="optical-fields optical-lens">'+measure("sensorWidth","有效靶面宽")+measure("sensorHeight","有效靶面高")+measure("focal","镜头焦距")+'</div>'+
       '<p class="muted hint">三项齐全时按普通定焦镜头近似估算视野。</p></details></div>'+
       '<div class="stack optical-panel"><div class="optical-view" tabindex="0" aria-label="安装示意图预览"><canvas id="optical-sketch" role="img" aria-label="相机、光源与检测区域的安装布局"></canvas></div>'+
       '<p id="optical-summary" class="hint" role="status"></p></div></div>'+
-      (t.setup&&t.setup.kind!=="schematic"?'<p class="muted hint">应用后将替换当前安装图片。</p>':""),
+      '<p class="muted hint">应用后，图和客户正文一起更新。'+(t.setup&&t.setup.kind!=="schematic"?"当前安装图将被替换。":"")+'</p>',
       "用作安装示意图",async form=>{
         const next=sketch.fromForm(form);
         if(!sketch.valid(next))throw new Error("请填写有效的检测区域、余量与工作距离。");
@@ -298,7 +330,7 @@
     if(target.dataset.row!==undefined)t.hardware[Number(target.dataset.row)][target.dataset.column]=target.value;
     else if(key&&key in (t||p)){
       if((key==="title"||key==="name")&&!target.value.trim())return;
-      (t||p)[key]=target.value;
+      (t||p)[key]=target.type==="checkbox"?target.checked:target.value;
       if(key==="title")updateProjectTitle();
       if(key==="name"){
         const nav=app.querySelector(".item-nav [aria-current=page]");if(nav)nav.textContent=t.name;
@@ -317,7 +349,12 @@
     if(!button)return;
     const d=button.dataset,t=item();
     if(d.project){await openProject(d.project);return;}
-    if(d.item!==undefined){await settle();itemId=d.item;renderEditor();return;}
+    if(d.item!==undefined){
+      await settle();itemId=d.item;renderEditor();
+      app.querySelector(".item-nav [aria-current=page]")?.focus();
+      window.scrollTo(0,0);
+      return;
+    }
     if(d.clearImage){await settle();(t||p)[d.clearImage]=null;autosave();renderEditor();return;}
     if(d.removeRow!==undefined){t.hardware.splice(Number(d.removeRow),1);autosave();renderEditor();return;}
     if(d.download!==undefined){downloadAsset(t.files[Number(d.download)]);return;}

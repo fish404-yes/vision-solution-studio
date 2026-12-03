@@ -29,6 +29,11 @@ const BookReport=(()=>{
         const imaging=t.setup?.kind==="schematic"?
           [{...image("安装示意图（参数生成）",t.setup,"",2808000),opticalSketch:true},effect]:
           [{type:"gallery",blocks:[image("安装示意图",t.setup,"待补充安装示意图"),effect]}];
+        const optics=Book.linkedOptics(t);
+        const notes=[t.imaging.trim(),t.parameters.trim()].filter(Boolean);
+        const descriptions=optics?
+          [optics.text,...(t.includeImagingNotes&&notes.length?["补充说明\n"+notes.join("\n")]:[])]:
+          [value(t.imaging,"待确定相机、光源和工件的位置关系"),t.parameters.trim()].filter(Boolean);
         return {
           title:t.name,number:i+1,meta:value(t.station,"工位待确定")+"　"+t.type,
           blocks:[
@@ -36,8 +41,7 @@ const BookReport=(()=>{
             heading("检测目标"),text(value(t.goal,"待确认检测对象和判定范围")),
             text(value(t.criteria,"关键指标待确认")),
             image("产品标注图",t.target,"待补充产品标注图",1512000),
-            heading("成像方案"),text(value(t.imaging,"待确定相机、光源和工件的位置关系")),
-            ...(t.parameters.trim()?[text(t.parameters)]:[]),
+            heading("成像方案"),...descriptions.map(text),
             ...imaging,
             heading("硬件选型"),
             table(["设备","型号 / 规格","选型理由"],t.hardware.map(r=>[value(r.device,"设备"),value(r.spec,"待选型"),value(r.reason)])),

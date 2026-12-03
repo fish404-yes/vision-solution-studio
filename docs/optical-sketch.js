@@ -3,16 +3,17 @@
 const OpticalSketch=(()=>{
   const directions=["俯拍","侧拍"];
   const lights=["待选光源","环形光","同轴光","低角度光","背光"];
+  const bases=["工程暂估","待客户确认","已确认"];
   const required=["width","height","margin","distance"];
   const optional=["sensorWidth","sensorHeight","focal"];
-  const defaults={width:80,height:50,margin:10,distance:200,direction:directions[0],light:lights[0],sensorWidth:null,sensorHeight:null,focal:null};
+  const defaults={width:80,height:50,margin:10,distance:200,direction:directions[0],light:lights[0],basis:bases[0],sensorWidth:null,sensorHeight:null,focal:null};
   const length=(n,min)=>Number.isFinite(n)&&n>=min&&n<=100000;
   const valid=p=>p!=null&&required.every(k=>length(p[k],k==="margin"?0:.01))
     && optional.every(k=>p[k]===null||length(p[k],.01))
-    && directions.includes(p.direction)&&lights.includes(p.light);
+    && directions.includes(p.direction)&&lights.includes(p.light)&&(p.basis===undefined||bases.includes(p.basis));
   function fromForm(data){
     const number=key=>{const value=data.get(key);return value===null||!value.trim()?null:Number(value);};
-    return {...Object.fromEntries([...required,...optional].map(k=>[k,number(k)])),direction:data.get("direction"),light:data.get("light")};
+    return {...Object.fromEntries([...required,...optional].map(k=>[k,number(k)])),direction:data.get("direction"),light:data.get("light"),basis:data.get("basis")??bases[0]};
   }
   function calculate(p){
     if(!valid(p))return null;
@@ -22,6 +23,21 @@ const OpticalSketch=(()=>{
   }
   const n=value=>value.toLocaleString("zh-CN",{maximumFractionDigits:2,useGrouping:false});
   const dims=p=>n(p.width)+" × "+n(p.height)+" mm";
+  const mm=value=>n(value)+" mm";
+  const basisLabel=p=>p.basis===undefined||p.basis===bases[0]?"尺寸与工作距离为工程暂估":"尺寸与工作距离"+p.basis;
+  function describe(p){
+    const result=calculate(p);
+    if(!result)return null;
+    const installation=p.direction+" · "+p.light;
+    const geometry="目标视野 "+dims(result.target)+" · 工作距离 "+mm(p.distance);
+    const lines=[
+      installation+" · "+basisLabel(p),
+      "检测区域 "+dims(p)+" · 每侧预留 "+mm(p.margin),
+      geometry
+    ];
+    if(result.estimate)lines.push("估算视野 "+dims(result.estimate)+(result.covers?"（估算覆盖目标）":"（覆盖不足，待复核）"));
+    return {summary:installation+"\n"+geometry,text:lines.join("\n")};
+  }
   const palette={ink:"#162f40",muted:"#4e6676",rule:"#ccdce3",cyan:"#0b737c",amber:"#975827",green:"#24775b"};
   function render(canvas,p){
     const result=calculate(p);
@@ -48,7 +64,7 @@ const OpticalSketch=(()=>{
     rect(0,0,1100,594,"#fff");
     rect(0,0,1100,6,"#19475b");
     text("工业视觉安装示意",26,45,30,palette.ink,true);
-    text("方案示意 · 待实物验证 · 尺寸非比例绘制",26,76,20,palette.muted);
+    text((result?basisLabel(p)+" · ":"")+"方案示意 · 待实物验证 · 非比例绘制",26,76,20,palette.muted);
     if(!result){
       text("请补齐有效的检测区域、余量与工作距离。",26,140,25,palette.muted);
       return;
@@ -86,8 +102,8 @@ const OpticalSketch=(()=>{
     axisLine(travel,offset-8,travel,offset+8,palette.muted,2);
     if(top){
       c.save();c.translate(origin[0]+offset-15,origin[1]+travel);c.rotate(-Math.PI/2);
-      text("WD "+n(p.distance)+" mm",2,0,20);c.restore();
-    }else text("预计工作距离 "+n(p.distance)+" mm",196,477,21);
+      text("WD "+mm(p.distance),2,0,20);c.restore();
+    }else text("工作距离 "+mm(p.distance),196,477,21);
     if(p.light==="环形光"){
       axialRect(16,-61,9,30,palette.amber);axialRect(16,31,9,30,palette.amber);
       ray(26,-55,travel,-reach*.6);ray(26,55,travel,reach*.6);
@@ -122,5 +138,5 @@ const OpticalSketch=(()=>{
     text(note,27,542,24,result.covers===false?palette.amber:palette.ink,true);
     text(result.estimate?"普通定焦镜头初估 · 覆盖判断以视野中心对准为前提":"相机与镜头规格待确认，覆盖范围需实拍复核",27,574,19,palette.muted);
   }
-  return {directions,lights,defaults,valid,fromForm,calculate,dims,render};
+  return {directions,lights,bases,defaults,valid,fromForm,calculate,dims,describe,render};
 })();

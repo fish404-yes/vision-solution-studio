@@ -65,6 +65,45 @@ test("示意图及参数可独立复制和备份，客户版显示生成来源",
   data.projects[0].items[0].opticalLayout.light="未定义类型";
   assert.equal(B.validate(data),false);
 });
+test("旧项目可继续打开，已有参数图按工程暂估显示",()=>{
+  const p=sample(),t=p.items[0];
+  delete t.nextStep;
+  delete t.includeImagingNotes;
+  t.setup={...markImage,kind:"schematic"};
+  t.opticalLayout={...O.defaults};
+  delete t.opticalLayout.basis;
+  assert.equal(B.validate(B.backup([p])),true);
+  assert.match(R.html(R.plan(p)),/尺寸与工作距离为工程暂估/);
+  t.opticalLayout.basis="未定义的状态";
+  assert.equal(B.validate(B.backup([p])),false);
+});
+test("生成图替换客户版自动参数，原手填说明可继续使用，内部下一步保持独立",()=>{
+  const p=sample(),t=p.items[0];
+  t.setup={...markImage,kind:"schematic"};
+  t.opticalLayout={...O.defaults,direction:"侧拍",light:"低角度光",basis:"待客户确认"};
+  t.imaging="安排两组不同曝光";
+  t.parameters="旧手填视野 120 × 90 mm";
+  t.nextStep="和机械讨论试装优先级";
+  const previous=R.html(R.plan(p));
+  assert.match(previous,/侧拍 · 低角度光 · 尺寸与工作距离待客户确认/);
+  assert.match(previous,/目标视野 100 × 70 mm · 工作距离 200 mm/);
+  assert.doesNotMatch(previous,/120 × 90 mm|安排两组不同曝光|试装优先级/);
+  t.opticalLayout.distance=250;
+  t.opticalLayout.width=95;
+  const copy=B.copyItem(t);
+  copy.nextStep="等待另一工位样件";
+  assert.equal(t.nextStep,"和机械讨论试装优先级");
+  assert.equal(B.validate(JSON.parse(JSON.stringify(B.backup([p])))),true);
+  const updated=R.html(R.plan(p));
+  assert.match(updated,/目标视野 115 × 70 mm · 工作距离 250 mm/);
+  assert.doesNotMatch(updated,/100 × 70 mm/);
+  t.includeImagingNotes=true;
+  assert.match(R.html(R.plan(p)),/补充说明\n安排两组不同曝光\n旧手填视野/);
+  t.setup={...markImage};
+  const uploaded=R.html(R.plan(p));
+  assert.match(uploaded,/120 × 90 mm/);
+  assert.doesNotMatch(uploaded,/115 × 70 mm/);
+});
 test("备份保存可编辑项目和工程附件，拒绝无效图像及重号",()=>{
   const p=sample(),data=B.backup([p]);
   assert.equal(B.validate(JSON.parse(JSON.stringify(data))),true);

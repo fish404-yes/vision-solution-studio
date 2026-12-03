@@ -15,8 +15,9 @@ const Book = (() => {
   const row=device=>({device,spec:"",reason:""});
   const item=(name,type=types[0])=>({
     id:uid(),name,station:"",type,goal:"",criteria:"",imaging:"",parameters:"",captureState:captureStates[0],
-    steps:"",conditions:"",validation:"",appendix:"",files:[],target:null,setup:null,effect:null,hardware:defaultRows.map(row)
+    nextStep:"",includeImagingNotes:false,steps:"",conditions:"",validation:"",appendix:"",files:[],target:null,setup:null,effect:null,hardware:defaultRows.map(row)
   });
+  const linkedOptics=t=>t.setup?.kind==="schematic"?OpticalSketch.describe(t.opticalLayout):null;
   function copyItem(source) {
     return {...structuredClone(source),id:uid(),name:source.name+"（副本）"};
   }
@@ -32,6 +33,7 @@ const Book = (() => {
     const hardware=r=>r&&["device","spec","reason"].every(k=>string(r[k]));
     const checkItem=t=>t&&nonempty(t.id)&&nonempty(t.name)&&itemFields.every(k=>string(t[k]))&&types.includes(t.type)&&captureStates.includes(t.captureState)
       && imageKeys.every(k=>image(t[k]))&&Array.isArray(t.hardware)&&t.hardware.every(hardware)
+      && (t.nextStep===undefined||string(t.nextStep))&&(t.includeImagingNotes===undefined||typeof t.includeImagingNotes==="boolean")
       && (t.opticalLayout===undefined||OpticalSketch.valid(t.opticalLayout))
       && Array.isArray(t.files)&&t.files.every(f=>media(f,[imageType,fileType]));
     return data?.format===format&&data.version===1&&Array.isArray(data.projects)&&unique(data.projects.map(p=>p?.id))
@@ -83,7 +85,14 @@ const Book = (() => {
   });
   const load=(db,id)=>transaction(db,"readonly",(store,done)=>{
     const req=store.get(id);
-    req.onsuccess=()=>done(req.result);
+    req.onsuccess=()=>{
+      const p=req.result;
+      for(const t of p?.items||[]){
+        t.nextStep??="";
+        t.includeImagingNotes??=false;
+      }
+      done(p);
+    };
   });
   function save(db,p) {
     return transaction(db,"readwrite",(store,done,abort)=>{
@@ -106,5 +115,5 @@ const Book = (() => {
     }
     done(ids);
   });
-  return {format,types,captureStates,project,item,row,copyItem,backup,validate,fromLegacy,open,list,load,save,restore};
+  return {format,types,captureStates,project,item,row,linkedOptics,copyItem,backup,validate,fromLegacy,open,list,load,save,restore};
 })();
