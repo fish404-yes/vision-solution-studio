@@ -13,9 +13,12 @@ const BookReport=(()=>{
   function plan(p) {
     const index=table(["设备 / 工位","视觉检测项","关键要求"],p.items.map(t=>[value(t.station,"待确定"),t.name,value(t.criteria||t.goal,"待确认")]));
     index.itemLinks=p.items.map((_,i)=>"#sheet-"+(i+1));
+    const map=OverviewCanvas.image(p);
+    const concept=map?.kind==="overview-canvas";
     const overview=[
       heading("项目目标"),text(value(p.goal,"待确认项目目标")),
-      image("设备与工位总览",p.overview,"待补充设备或工位总览图",1750000),
+      concept?{...image("设备与工位总览（概念布局）",map,"",2736000),concept:true}:
+        image("设备与工位总览",map,"待补充设备或工位总览图",1750000),
       heading("视觉检测项清单"),
       index
     ];
@@ -54,6 +57,7 @@ const BookReport=(()=>{
     };
   }
   function blockHTML(b) {
+    if(b.concept)return '<div class="report-overview-canvas">'+Documents.htmlBlocks([b])+'</div>';
     if(b.opticalSketch)return '<div class="report-optical">'+Documents.htmlBlocks([b])+'</div>';
     if(b.type==="gallery") return '<div class="report-gallery">'+b.blocks.map(blockHTML).join("")+'</div>';
     if(b.type==="placeholder") return '<figure class="report-placeholder"><div>'+h(b.value)+'</div><figcaption>'+h(b.label)+'</figcaption></figure>';

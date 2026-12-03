@@ -6,10 +6,10 @@ const vm=require("node:vm");
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const ctx=vm.createContext({structuredClone,crypto:globalThis.crypto,TextEncoder,Blob});
-for(const file of ["model.js","diagrams.js","documents.js","optical-sketch.js","book-model.js","book-report.js"]){
+for(const file of ["model.js","diagrams.js","documents.js","optical-sketch.js","overview-canvas.js","book-model.js","book-report.js"]){
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../docs",file),"utf8"),ctx,{filename:file});
 }
-const {B,R,S,O}=vm.runInContext("({B:Book,R:BookReport,S:Studio,O:OpticalSketch})",ctx);
+const {B,R,S,O,C}=vm.runInContext("({B:Book,R:BookReport,S:Studio,O:OpticalSketch,C:OverviewCanvas})",ctx);
 const markImage={name:"marked.png",data:"data:image/png;base64,AA=="};
 function sample(){
   const p=B.project("装配产线");
@@ -30,6 +30,36 @@ test("同一项目的工位及相机选型各自独立",()=>{
   assert.deepEqual(Array.from(s.groups.slice(1),g=>g.title),["螺丝漏装检测","划痕检测"]);
   assert.equal(s.groups[1].blocks.find(b=>b.type==="table").rows[0][1],"面阵相机 1");
   assert.equal(s.groups[2].blocks.find(b=>b.type==="table").rows[0][1],"面阵相机 2");
+});
+test("总览画布按工位合并视觉项，并可补入视觉项而保留既有元素和箭头",()=>{
+  const p=sample(),first=p.items[0];
+  const other=B.item("盖板有无");other.station=first.station;p.items.push(other);
+  const scene=C.empty();
+  assert.equal(C.addStations(scene,B.stations(p.items)),3);
+  assert.equal(scene.nodes.length,2);
+  assert.equal(scene.links.length,1);
+  assert.deepEqual(Array.from(scene.nodes[0].itemIds),[first.id,other.id]);
+  C.move(scene.nodes[0],132,198);
+  const draft=B.item("端子尺寸");draft.station=first.station;p.items.push(draft);
+  assert.equal(C.addStations(scene,B.stations(p.items)),1);
+  assert.equal(scene.nodes.length,2);
+  assert.equal(scene.nodes[0].x,132);
+  assert.ok(scene.nodes[0].itemIds.includes(draft.id));
+  assert.equal(scene.links.length,1);
+  assert.equal(C.valid(scene),true);
+});
+test("总览画布和上传图一同备份，拒绝空活动画布和悬空箭头",()=>{
+  const p=sample();
+  p.overview={...markImage};
+  p.overviewCanvas=C.empty();
+  p.useOverviewCanvas=true;
+  assert.equal(B.validate(B.backup([p])),false);
+  C.addStations(p.overviewCanvas,B.stations(p.items));
+  const backup=JSON.parse(JSON.stringify(B.backup([p])));
+  assert.equal(B.validate(backup),true);
+  assert.equal(backup.projects[0].overview.data,markImage.data);
+  p.overviewCanvas.links[0].to="missing-node";
+  assert.equal(B.validate(B.backup([p])),false);
 });
 test("复制视觉项后编辑相机、图片和附件不影响原项",()=>{
   const source=sample().items[0],copy=B.copyItem(source);

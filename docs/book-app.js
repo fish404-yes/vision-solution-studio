@@ -77,7 +77,11 @@
   const panel=(title,body)=>'<section class="panel"><h2>'+h(title)+'</h2>'+body+'</section>';
   function media(key,title,asset,hint){
     const mediaLabel=asset?'<img alt="'+h(title)+'" src="'+h(asset.data)+'">':'<span>'+h(hint)+'</span>';
-    return '<div class="media-field"><strong>'+h(title)+'</strong><label class="image-input">'+mediaLabel+'<span class="image-action">'+(asset?"更换图片":"选择图片")+'</span><input type="file" data-image="'+key+'" aria-label="'+h(title)+'" accept="image/jpeg,image/png,image/webp"></label>'+
+    const name='<strong>'+h(title)+'</strong>';
+    const heading=key==="overview"?'<div class="media-heading">'+name+'<button id="open-overview-canvas" class="primary" type="button">'+
+      (p.overviewCanvas?.nodes.length?"编辑总览图":"绘制总览图")+'</button></div>':name;
+    const upload=key==="overview"?(asset?"上传图片替换":"上传图片"):(asset?"更换图片":"选择图片");
+    return '<div class="media-field">'+heading+'<label class="image-input">'+mediaLabel+'<span class="image-action">'+upload+'</span><input type="file" data-image="'+key+'" aria-label="'+h(title)+'" accept="image/jpeg,image/png,image/webp"></label>'+
       (asset?'<div class="media-footer"><span>'+h(asset.name)+'</span><button type="button" class="text" data-clear-image="'+key+'">移除</button></div>':"")+
       (key==="setup"?'<div class="actions"><button id="open-optical-sketch" type="button">'+(item().opticalLayout?"调整示意图参数":"参数生成示意图")+'</button></div>':"")+'</div>';
   }
@@ -120,13 +124,7 @@
   }
   function stationTable(){
     if(!p.items.length)return '<p class="muted">先添加一个视觉项，工位和方案可以稍后补齐。</p><button class="primary" id="first-item">添加第一个视觉项</button>';
-    const stations=new Map();
-    for(const t of p.items){
-      const station=t.station.trim();
-      if(!stations.has(station))stations.set(station,[]);
-      stations.get(station).push(t);
-    }
-    const groups=Array.from(stations,([station,items])=>{
+    const groups=Array.from(B.stations(p.items),([station,items])=>{
       const rows=items.map(t=>{
         const purpose=t.goal.trim()||t.criteria.trim()||t.type;
         const hardware=t.hardware.filter(r=>r.spec.trim()).map(r=>r.spec.trim()).join(" · ");
@@ -145,7 +143,19 @@
     return panel("工位总览",stationTable())+
       panel("项目信息",'<div class="grid">'+input("title","项目名称",p.title)+input("customer","客户",p.customer)+'</div>'+
       input("goal","项目目标",p.goal,"textarea","这条产线或设备需要完成哪些视觉任务？")+
-      media("overview","设备或工位总览图",p.overview,"选用产线布局图或标明视觉工位的设备图"));
+      media("overview","设备或工位总览图",OverviewCanvas.image(p),"可以先画设备和工位布置，也可以上传布局图。"));
+  }
+  function editOverview(){
+    const project=p,groups=B.stations(project.items);
+    const draft=project.overviewCanvas?structuredClone(project.overviewCanvas):OverviewCanvas.empty();
+    if(!project.overviewCanvas)OverviewCanvas.addStations(draft,groups);
+    modal("绘制设备或工位总览图",'<div id="overview-editor" class="overview-editor"></div>',"应用为总览图",async()=>{
+      if(!draft.nodes.length||!OverviewCanvas.valid(draft))throw new Error("请添加有效的画布元素。");
+      project.overviewCanvas=draft;project.useOverviewCanvas=true;
+      autosave();await flush();renderEditor();
+    },"overview-dialog");
+    OverviewEditor.mount(el("overview-editor"),draft,project.items,groups,el("confirm-dialog"));
+    dialog.addEventListener("close",()=>el("open-overview-canvas")?.focus(),{once:true});
   }
   function itemHTML(t,appendix){
     const optics=B.linkedOptics(t);
@@ -312,7 +322,9 @@
     if(!files.length)return;
     const job=(async()=>{
       const media=await Promise.all(files.map(f=>readMedia(f,key==="files")));
-      if(key==="files")owner.files.push(...media);else owner[key]=media[0];
+      if(key==="files")owner.files.push(...media);
+      else owner[key]=media[0];
+      if(key==="overview")owner.useOverviewCanvas=false;
       autosave();renderEditor("",key==="files");
     })();
     tasks.add(job);
@@ -355,7 +367,12 @@
       window.scrollTo(0,0);
       return;
     }
-    if(d.clearImage){await settle();(t||p)[d.clearImage]=null;autosave();renderEditor();return;}
+    if(d.clearImage){
+      await settle();
+      if(d.clearImage==="overview"&&p.useOverviewCanvas)p.useOverviewCanvas=false;
+      else (t||p)[d.clearImage]=null;
+      autosave();renderEditor();return;
+    }
     if(d.removeRow!==undefined){t.hardware.splice(Number(d.removeRow),1);autosave();renderEditor();return;}
     if(d.download!==undefined){downloadAsset(t.files[Number(d.download)]);return;}
     if(d.removeFile!==undefined){t.files.splice(Number(d.removeFile),1);autosave();renderEditor("",true);return;}
@@ -369,6 +386,7 @@
       }
       case "go-library":await home();break;
       case "add-item":case "first-item":await settle();newItem();break;
+      case "open-overview-canvas":await settle();editOverview();break;
       case "open-optical-sketch":await settle();opticalSketch(t);break;
       case "add-hardware":t.hardware.push(B.row(""));autosave();renderEditor();break;
       case "copy-item":{
@@ -378,7 +396,10 @@
       }
       case "remove-item":
         modal("删除视觉项","<p>从当前方案移除「"+h(t.name)+"」及此项的配图。</p>","确认删除",async()=>{
-          await settle();p.items=p.items.filter(x=>x.id!==t.id);itemId="";autosave();renderEditor();
+          await settle();
+          p.items=p.items.filter(x=>x.id!==t.id);
+          for(const node of p.overviewCanvas?.nodes||[])node.itemIds=node.itemIds.filter(key=>key!==t.id);
+          itemId="";autosave();renderEditor();
         });
         break;
       case "preview":await settle();showPreview();break;

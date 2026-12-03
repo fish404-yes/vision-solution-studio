@@ -87,6 +87,7 @@ textarea{min-height:74px;resize:vertical;line-height:1.5}
 .stack{display:grid;gap:13px}
 .media-field{display:grid;gap:7px;min-width:0}
 .media-field strong{font-size:14px;color:#2d4c5f}
+.media-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
 .media-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
 .image-input{position:relative;display:grid;min-height:92px;place-items:center;gap:8px;overflow:hidden;border-radius:5px;border:1px dashed #9eb6c6;background:#f2f7f9;color:#4a6679;padding:9px;text-align:center;cursor:pointer}
 .image-input:hover{border-color:var(--teal);background:#eaf5f5}
@@ -131,6 +132,24 @@ dialog.optical-dialog{width:min(96vw,1010px);max-height:94vh;overflow:hidden}
   .optical-workspace{grid-template-columns:286px minmax(0,1fr)}
   .optical-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+dialog.overview-dialog{width:min(96vw,1200px);max-height:94vh;overflow:hidden}
+.overview-dialog form{display:flex;flex-direction:column;max-height:calc(94vh - 2px)}
+.overview-dialog .dialog-head,.overview-dialog .dialog-actions{flex:none}
+.overview-dialog .dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.overview-editor{display:grid;gap:10px;min-width:0}
+.overview-tools [aria-pressed=true]{background:#e0f0f0;border-color:var(--teal);color:var(--teal)}
+.overview-workspace{display:grid;grid-template-columns:minmax(0,1fr) 238px;gap:12px;align-items:start}
+.overview-board{max-height:58vh;overflow:auto;border:1px solid var(--rule);border-radius:5px;background:#fafcfd}
+.overview-board canvas{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
+.overview-board canvas:active{cursor:grabbing}
+.overview-board canvas.overview-connecting{cursor:crosshair}
+.overview-board canvas:focus-visible{outline-offset:-3px}
+.overview-inspector{display:grid;min-width:0;gap:12px;background:#f5f8fa;border:1px solid var(--rule);border-radius:5px;padding:11px}
+.overview-size{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.overview-items{margin:0;min-width:0;max-height:190px;overflow:auto;padding:8px;border:1px solid var(--rule);border-radius:4px;font-size:14px}
+.overview-items label{display:flex;align-items:flex-start;gap:8px;padding:4px 0;overflow-wrap:anywhere}
+.overview-items input{width:auto;margin:3px 0;accent-color:var(--teal)}
+.overview-items small{display:block;color:var(--muted)}
 .error{color:#943328}
 .error:empty{display:none}
 .toast{position:fixed;z-index:5;right:20px;bottom:20px;max-width:min(90vw,500px);padding:12px 16px;border-radius:6px;background:#162e3e;color:white;box-shadow:0 4px 18px #10304145}
@@ -152,6 +171,7 @@ dialog.optical-dialog{width:min(96vw,1010px);max-height:94vh;overflow:hidden}
 .handout figcaption{padding-top:4px;font-size:13px;color:#4b6575}
 .report-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .handout .report-optical .figure{max-height:420px}
+.handout .report-overview-canvas .figure{max-height:365px}
 .report-placeholder>div{background:#f1f6f8;color:#456679;border:1px dashed var(--rule);padding:10px;font-size:14px}
 .handout td{white-space:pre-wrap}
 @media(max-width:760px){
@@ -168,6 +188,7 @@ dialog.optical-dialog{width:min(96vw,1010px);max-height:94vh;overflow:hidden}
   .station-item{padding:8px 11px;border:1px solid var(--rule);border-top:0}
   .station-item th,.station-item td{padding:4px 0;border:0}
   .station-label{display:block;color:var(--muted);font-size:13px;font-weight:650}
+  .overview-workspace{grid-template-columns:minmax(0,1fr)}
   .item-sheet,.summary-sheet{scroll-margin-top:155px}
 }
 @media(max-width:430px){.media-pair,.report-gallery{grid-template-columns:1fr}}
@@ -194,6 +215,7 @@ dialog.optical-dialog{width:min(96vw,1010px);max-height:94vh;overflow:hidden}
   .handout .item-sheet>figure .figure{max-height:42mm}
   .report-gallery .figure{max-height:45mm}
   .handout .report-optical .figure{max-height:78mm}
+  .handout .report-overview-canvas .figure{max-height:76mm}
   .report-gallery{grid-template-columns:repeat(2,minmax(0,1fr));break-inside:avoid}
   .handout figcaption{font-size:9pt}
   .handout th,.handout td{font-size:9pt;padding:1.6mm 2mm;line-height:1.4}

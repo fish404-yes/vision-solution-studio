@@ -18,6 +18,15 @@ const Book = (() => {
     nextStep:"",includeImagingNotes:false,steps:"",conditions:"",validation:"",appendix:"",files:[],target:null,setup:null,effect:null,hardware:defaultRows.map(row)
   });
   const linkedOptics=t=>t.setup?.kind==="schematic"?OpticalSketch.describe(t.opticalLayout):null;
+  function stations(items){
+    const groups=new Map();
+    for(const t of items){
+      const name=t.station.trim();
+      if(!groups.has(name))groups.set(name,[]);
+      groups.get(name).push(t);
+    }
+    return groups;
+  }
   function copyItem(source) {
     return {...structuredClone(source),id:uid(),name:source.name+"（副本）"};
   }
@@ -39,6 +48,8 @@ const Book = (() => {
     return data?.format===format&&data.version===1&&Array.isArray(data.projects)&&unique(data.projects.map(p=>p?.id))
       && data.projects.every(p=>p&&nonempty(p.id)&&nonempty(p.title)&&["customer","goal","created","updated"].every(k=>string(p[k]))
         && typeof p.demo==="boolean"&&Number.isInteger(p.revision)&&p.revision>=0&&image(p.overview)
+        && (p.overviewCanvas===undefined||OverviewCanvas.valid(p.overviewCanvas))
+        && (p.useOverviewCanvas===undefined||p.useOverviewCanvas===false||p.useOverviewCanvas===true&&p.overviewCanvas?.nodes.length>0)
         && Array.isArray(p.items)&&unique(p.items.map(t=>t?.id))&&p.items.every(checkItem)&&(p.legacyId===undefined||nonempty(p.legacyId)));
   }
   function fromLegacy(source) {
@@ -115,5 +126,5 @@ const Book = (() => {
     }
     done(ids);
   });
-  return {format,types,captureStates,project,item,row,linkedOptics,copyItem,backup,validate,fromLegacy,open,list,load,save,restore};
+  return {format,types,captureStates,project,item,row,linkedOptics,stations,copyItem,backup,validate,fromLegacy,open,list,load,save,restore};
 })();
