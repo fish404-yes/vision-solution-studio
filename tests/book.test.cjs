@@ -95,6 +95,29 @@ test("示意图及参数可独立复制和备份，客户版显示生成来源",
   data.projects[0].items[0].opticalLayout.light="未定义类型";
   assert.equal(B.validate(data),false);
 });
+test("光源安装高度可选填，随视觉项保存并进入客户版，独立于相机视野",()=>{
+  const project=sample(),item=project.items[0],form=new FormData();
+  for(const [key,value] of Object.entries(O.defaults))if(value!==null)form.set(key,String(value));
+  form.set("light","背光");
+  const unset=O.fromForm(form);
+  assert.equal(unset.lightHeight,null);
+  assert.match(O.describe(unset).text,/光源安装高度待定/);
+  form.set("lightHeight","37.5");
+  const layout=O.fromForm(form);
+  assert.equal(layout.lightHeight,37.5);
+  assert.deepEqual(O.calculate(layout),O.calculate(unset));
+  assert.equal(O.valid({...layout,lightHeight:0}),true);
+  assert.equal(O.valid({...layout,lightHeight:-1}),false);
+  assert.equal(O.valid({...layout,lightHeight:"37.5"}),false);
+  item.opticalLayout=layout;
+  item.setup={...markImage,kind:"schematic"};
+  const restored=JSON.parse(JSON.stringify(B.backup([project])));
+  assert.equal(B.validate(restored),true);
+  assert.match(R.html(R.plan(restored.projects[0])),/光源安装高度 37\.5 mm（检测面背侧）/);
+  form.set("light","待选光源");
+  assert.equal(O.fromForm(form).lightHeight,null);
+  assert.doesNotMatch(O.describe(O.fromForm(form)).text,/光源安装高度/);
+});
 test("旧项目可继续打开，已有参数图按工程暂估显示",()=>{
   const p=sample(),t=p.items[0];
   delete t.nextStep;
@@ -102,6 +125,7 @@ test("旧项目可继续打开，已有参数图按工程暂估显示",()=>{
   t.setup={...markImage,kind:"schematic"};
   t.opticalLayout={...O.defaults};
   delete t.opticalLayout.basis;
+  delete t.opticalLayout.lightHeight;
   assert.equal(B.validate(B.backup([p])),true);
   assert.match(R.html(R.plan(p)),/尺寸与工作距离为工程暂估/);
   t.opticalLayout.basis="未定义的状态";

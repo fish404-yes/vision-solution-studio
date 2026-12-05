@@ -194,6 +194,8 @@
       '<p class="muted hint">填写检测区域和预计安装条件。'+(t.opticalLayout?"参数随当前视觉项保存。":"初始尺寸为示例，可直接调整。")+'</p>'+
       '<div class="optical-workspace"><div class="stack optical-panel"><div class="optical-fields">'+measure("width","检测区域宽")+measure("height","检测区域高")+measure("margin","每侧预留余量",0)+measure("distance","预计工作距离")+
       select("direction","相机方向",settings.direction,sketch.directions)+select("light","光源布置",settings.light,sketch.lights)+'</div>'+
+      '<div id="optical-light-height">'+measure("lightHeight","光源安装高度",0)+
+      '<p id="optical-light-height-hint" class="muted hint">选填。以出光面中心到检测面的垂直距离计，背光在检测面背侧量取。</p></div>'+
       select("basis","尺寸与工作距离",settings.basis??sketch.defaults.basis,sketch.bases)+
       '<details class="optical-details"'+(settings.sensorWidth!==null||settings.sensorHeight!==null||settings.focal!==null?' open':'')+'><summary>镜头视野估算（选填）</summary>'+
       '<div class="optical-fields optical-lens">'+measure("sensorWidth","有效靶面宽")+measure("sensorHeight","有效靶面高")+measure("focal","镜头焦距")+'</div>'+
@@ -203,7 +205,7 @@
       '<p class="muted hint">应用后，图和客户正文一起更新。'+(t.setup&&t.setup.kind!=="schematic"?"当前安装图将被替换。":"")+'</p>',
       "用作安装示意图",async form=>{
         const next=sketch.fromForm(form);
-        if(!sketch.valid(next))throw new Error("请填写有效的检测区域、余量与工作距离。");
+        if(!sketch.valid(next))throw new Error("请检查检测区域、余量、工作距离和选填尺寸。");
         const canvas=el("optical-sketch");
         sketch.render(canvas,next);
         t.setup={name:"参数生成安装示意图.png",data:canvas.toDataURL("image/png"),kind:"schematic"};
@@ -211,13 +213,22 @@
         autosave();await flush();renderEditor();
       },"optical-dialog");
     const form=el("edit-dialog"),summary=el("optical-summary"),button=el("confirm-dialog");
+    const lightHeight=form.elements.namedItem("lightHeight");
+    lightHeight.setAttribute("aria-describedby","optical-light-height-hint");
     const refresh=()=>{
+      const hasLight=form.elements.namedItem("light").value!==sketch.lights[0];
+      el("optical-light-height").hidden=!hasLight;
+      lightHeight.disabled=!hasLight;
       const next=sketch.fromForm(new FormData(form)),result=sketch.calculate(next);
-      button.disabled=!result;
+      const validHeight=!hasLight||lightHeight.validity.valid;
+      button.disabled=!result||!validHeight;
       sketch.render(el("optical-sketch"),next);
-      summary.classList.toggle("optical-warning",result?.covers===false);
-      summary.textContent=result?"目标视野 "+sketch.dims(result.target)+(result.estimate?"　·　估算视野 "+sketch.dims(result.estimate)+
-        (result.covers?"　·　估算覆盖目标":"　·　估算视野不足，请复核选型"):"　·　待填写镜头估算参数"):"请输入有效的检测区域、余量和预计工作距离。";
+      summary.classList.toggle("optical-warning",!validHeight||result?.covers===false);
+      summary.textContent=!validHeight?"光源安装高度可留空，填写时请输入有效的非负尺寸。":result?
+        ["目标视野 "+sketch.dims(result.target),sketch.lightHeightLabel(next),
+          result.estimate?"估算视野 "+sketch.dims(result.estimate)+(result.covers?"（估算覆盖目标）":"（估算视野不足，请复核选型）"):
+            "待填写镜头估算参数"].filter(Boolean).join("　·　"):
+        "请检查检测区域、余量、工作距离和选填尺寸。";
     };
     form.addEventListener("input",refresh);
     dialog.addEventListener("close",()=>el("open-optical-sketch")?.focus(),{once:true});
